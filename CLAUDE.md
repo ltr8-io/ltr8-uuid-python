@@ -1,0 +1,234 @@
+# ltr8-uuid — UUIDs, RFC 9562
+
+A Python library, `ltr8.uuid`. It depends on nothing. Every module but `__init__.py` is private:
+
+| File | What it holds |
+|---|---|
+| `_read.py` | The one form of a text, as a regular expression of 36 characters; the range that `pos` and `endpos` give; the read; and the refusal of a text, found by a walk of at most 36 characters |
+| `_parser.py` | `parse_uuid`, `try_parse_uuid`, `is_valid_uuid`, and `UuidParser`: its options, and the reads that judge a UUID by them |
+| `_inspect.py` | The variant, and the timestamp field, the exact time and the milliseconds of versions 1, 6 and 7 |
+| `_errors.py`, `_constants.py` | The refusals and the types of their values; `NIL` and `MAX` |
+
+**The value is the standard library's `uuid.UUID`, and the port defines no type for one.** It reads
+the text itself, strictly, since `uuid.UUID(text)` takes braces, `urn:uuid:`, no hyphens, hyphens
+anywhere, `0x` and `_`. It answers the variant and the time itself, since the host's `variant`
+answers strings of its own, not the four names of the suite, and its `time` is a number in every
+variant and version. Where the host answers rightly the port adds no name, and a test holds the
+answer: the text, the 16 octets, the version, the order, equality.
+`re` is the engine of the read, with every digit written as `[0-9A-Fa-f]`. No `int(text, 16)` or
+`UUID(text)` judges a text: `int` is called on one already judged, to make the value.
+
+`README.md` is the account a consumer reads. Outstanding work is the hub's issues, and this
+repository keeps no list of its own.
+
+This repository is the Python port of the ltr8-uuid project, one library in several languages,
+managed from its hub, `../ltr8-uuid` ([ltr8-io/ltr8-uuid](https://github.com/ltr8-io/ltr8-uuid)),
+whose `CLAUDE.md` describes the flow across repositories. The hub holds what every port shares:
+
+- the issues, for every port: this repository takes none;
+- `conformance/cases/`, the conformance suite, whose `README.md` is the contract of what every port
+  answers. The tests here read it at the hub commit `SUITE_PIN` names;
+- `docs/surface.md`, each public name in each language, and `docs/answers.md`, the answers a port
+  could give differently, which each rule below names;
+- `docs/differences.md`, the differences between ports that are deliberate. This port lacks the
+  capability `octets`, and has no other that changes an answer;
+- `docs/releasing.md`, the rules every release keeps.
+
+Three of the project's rules bear on every change here:
+
+- **No port is the reference.** RFC 9562 is, and the hub's contract. What another port answers
+  settles nothing.
+- **A change starts from an issue at the hub**, which a commit and a pull request name as
+  `Refs ltr8-io/ltr8-uuid#N` and never close. Issues are off in this repository, and third parties
+  cannot open pull requests here (`CONTRIBUTING.md`).
+- **The version is the project's**, in lockstep with every port.
+
+## Provenance
+
+Written from the hub's documents, its conformance suite and RFC 9562, with no other port's code
+read. Nothing was imported. The tests that are not the suite's are this port's own, and so is the
+second reading that `tests/test_differential.py` holds the library to.
+
+## Build
+
+**This list is the CI job, in order** (`.github/workflows/ci.yml`).
+
+```bash
+python -m pip install --upgrade pip  # a dependency group needs pip 25.1 or later
+python -m pip install --group dev
+ruff check
+ruff format --check
+mypy                                 # --strict, over src and tests
+scripts/fetch-suite.sh               # the conformance suite, into .suite/, at SUITE_PIN
+pytest
+python -m build
+twine check --strict dist/*
+scripts/smoke.sh                     # installs the wheel into a fresh environment, imports it
+```
+
+CI runs the job on Python 3.11, the oldest `pyproject.toml` admits, and on the newest released line,
+3.15.
+
+- The tests run against `src/`, with nothing installed. `scripts/smoke.sh` takes the one wheel in
+  `dist/`, so `dist/` holds only what the build just left there.
+- `scripts/fetch-suite.sh` takes the suite from the sibling checkout `../ltr8-uuid` where that holds
+  the commit, and otherwise from GitHub, with no token. A suite that is not fetched, or is of
+  another commit, fails the tests and is never skipped.
+- `LTR8_HUB_UUID` names another checkout of the hub to read the cases of, so that a change to the
+  suite is tried before the pin moves. With it, the hub's `ltr8cases.py plant` shows that the reader
+  finds a fault: give `--out` a directory `conformance/cases` within the one it names.
+
+## Shipping a change
+
+Every change reaches `main` through a pull request, prose included.
+
+1. The change serves an issue at the hub, unless it is of prose alone. It is made on a branch from
+   an up-to-date `main`.
+2. A fix starts from its test, seen to fail without it.
+3. The whole of Build passes on Python 3.11 and on 3.15, each in an environment of its own.
+4. `README.md` and the Invariants below are true of the branch, and `CHANGELOG.md` has what a user
+   sees, under `## Unreleased`.
+5. Each commit and the pull request name the issue as `Refs ltr8-io/ltr8-uuid#N`, never with a
+   closing keyword.
+6. A CI result is believed only once its run is matched to the head commit by its SHA
+   (`gh run list --commit <sha>`).
+7. A pull request of code is read by someone who did not write it. The manager merges it, with a
+   merge commit, and deletes its branch.
+
+## Releasing
+
+None has been made. A version published on PyPI is permanent, and no version is set anywhere until
+the owner has agreed it. `version` in `pyproject.toml` is a placeholder, `0.0.0.dev0`, and the
+classifier `Private :: Do Not Upload` has PyPI refuse the package.
+
+1. Before the first tag, the owner makes the environment `pypi` in this repository, with themselves
+   as required reviewer and the tags `v*` alone admitted, and a pending trusted publisher on PyPI:
+   owner `ltr8-io`, repository `ltr8-uuid-python`, workflow `release.yml`, environment `pypi`.
+   Without the environment the workflow would wait for nobody.
+2. A pull request sets `version`, in PEP 440's spelling, gives the changelog's section its version
+   and day, and, the first time, removes the classifier and gives the README its install line. On
+   the owner's word its merge commit is tagged `v<version>`.
+3. The tag runs `.github/workflows/release.yml`. It refuses a tag that is not the version or is not
+   on `main`, runs the CI job on Python 3.11, and waits at the environment for the owner, whose
+   approval publishes.
+4. A pull request sets `version` to the next development version.
+
+## Conventions
+
+- Python 3.11, and no runtime dependency. The dev tools are the `dev` dependency group, each pinned
+  exactly.
+- `ltr8` is a namespace package, with no `src/ltr8/__init__.py`.
+- **A comment says why, never what.** Present tense, current contract. The public surface is the one
+  place a docstring says what.
+- A behaviour is pinned by a test that asserts results exactly.
+- No control character, bidirectional control or lone surrogate in source or tests, nor a character
+  beyond ASCII: an escape, written `\U000000e9` and not `é`.
+- An internal contradiction is an explicit `raise AssertionError(...)`, never an `assert` statement
+  in `src/`, which `python -O` strips.
+- 100 columns, prose and code, tables and URLs excepted. `ruff format` wraps no comment.
+
+## Invariants
+
+Each is easy to break silently; the test that holds it is named.
+
+- **Every case of the suite is asked, and passes**: 1,690 at the pin, of which 42 are skipped, the
+  cases of the capability `octets`, and 1,648 run, with the count of each file asserted
+  (`test_conformance_suite.py::test_answers_every_case` and `::test_asks_every_case_there_is`). Each
+  is asked of the plain read, of a parser made with its options or with none, of the read that
+  answers None, of the one that answers whether, and of a range of a larger text. A case is never
+  changed to fit the port.
+- **A suite that is not fetched, or is of another commit, fails** and never skips
+  (`test_conformance_suite.py::test_a_suite_that_is_not_fetched_fails`). A wrong answer in a copy of
+  the cases fails it (`::test_finds_a_wrong_answer`, and `ltr8cases.py plant` as Build says).
+- **The suite's reader passes over nothing it does not know** (`test_suite_reader.py`).
+  `suite_reader.py` knows nothing of UUIDs, so that another port can take it.
+- **The characters are judged before the length**, and a text is refused at the first one out of
+  place (`test_reads.py::test_refuses_at_the_first_character_out_of_place`). `docs/answers.md`, A
+  refusal.
+- **A digit is one of ASCII's 22, and a hyphen is `-` alone**, in every place of every code point
+  there is (`test_reads.py::test_a_digit_is_one_of_ascii_in_every_script`). `\d`, `str.isdigit` and
+  `int(text, 16)` take the digits of every script, and the suite would not show it.
+- **A read looks at 36 characters at most, and copies none of the rest**
+  (`test_reads.py::test_looks_at_36_characters_and_no_more_of_a_text_it_refuses`,
+  `::test_costs_the_same_in_a_very_large_text`, `test_ranges.py::test_copies_nothing_of_the_rest`).
+  A refusal costs the same for a text of ten million characters as for one of forty.
+- **`pos` and `endpos` are held to the text as `re` holds them**, but that an index too large to
+  hold is held too, where `re` raises. An index counts from the start of the text, and what stands
+  around a part changes no answer (`test_ranges.py`).
+- **The reads agree with a second reading** that shares no code with them: the verdict and the
+  octets by `bytes.fromhex`, the reason and the index by a walk of the template, and the variant,
+  the version and the time by the digits of the text (`test_differential.py`).
+- **A text is a `str`**, and bytes are a `TypeError` that says so, also from a read whose name
+  begins `try_` (`test_reads.py::test_a_text_is_a_str`).
+- **The value is the standard library's**, and the library defines no type of a UUID
+  (`test_surface.py::test_defines_no_type_of_a_uuid`). What the host answers is held, so that a
+  Python that changes it is found: the text in lower case, the order by the octets as unsigned
+  numbers, equality, the 16 octets, the refusal of 15 and of 17, the version in the IETF variant
+  alone, and what it reads that the RFC does not (`test_host.py`).
+- **The version is answered in the IETF variant alone**, as it is, 0 to 15, and a parser's
+  `versions` refuses another variant
+  (`test_options.py::test_a_variant_that_has_no_version_is_refused_for_the_versions`).
+  `docs/answers.md`, What the version is.
+- **The time is answered for versions 1, 6 and 7 of the IETF variant, and for no other**
+  (`test_inspect.py::test_no_variant_but_the_ietf_has_a_time` and
+  `::test_other_versions_have_no_time`). Version 7 is read to the millisecond
+  (`::test_version_7_is_read_to_the_millisecond_whatever_follows_its_version`). The fields of
+  version 1 and 6 are laid out as the test vectors of Appendix A.1 and A.6 do, and not as the text
+  of section 5.1 says of `time_high`
+  (`::test_the_fields_of_version_1_and_6_are_laid_out_as_the_rfc_does`).
+  `docs/answers.md`, Where RFC 9562 contradicts itself.
+- **A time is exact, in an `int`, and its milliseconds are rounded toward the past**, before 1970
+  too (`test_inspect.py::test_a_time_before_1970_is_rounded_toward_the_past` and
+  `::test_the_ends_of_version_7s_time`). A `datetime` or a `float` would lose it.
+- **A variant is the first digit of the fourth group**, `0` to `7` the first
+  (`test_inspect.py::test_the_variant_is_the_first_digit_of_the_fourth_group`).
+- **A parser holds the library's own strings and plain `int`s**, and not the caller's objects
+  (`test_options.py::test_holds_its_own_strings_and_ints`).
+- **A list of options admits what it holds**: `None` is unset, an empty list and a list no UUID
+  meets make no parser, a thing named twice is named once, and a `bool` is no version
+  (`test_options.py`).
+- **The message of a refusal is safe to log, and the refusal is not always.** A message is exactly
+  the one stated, shows one character of the text at most, as an escape, quotes no UUID, and no
+  value of any length given as an option
+  (`test_refusals.py::test_every_message_is_as_stated_over_a_range`,
+  `::test_a_message_of_a_constraint_is_as_stated_and_quotes_no_uuid` and
+  `test_options.py::test_a_value_of_any_size_is_refused_without_being_quoted`). No attribute of a
+  `UuidSyntaxError` holds the text, though its traceback does, as any exception's does
+  (`test_refusals.py::test_keeps_nothing_of_the_text`,
+  `::test_holds_the_text_by_its_traceback_alone`). A `UuidConstraintError` carries the UUID in
+  `uuid`, `args` and `repr`. A refusal pickles and copies whole, with what a caller added
+  (`::test_pickles_and_copies_whole`). An exception that does not pickle breaks the pool of the
+  process that raises it.
+- **Every type hint of a public class and function resolves**
+  (`test_surface.py::test_every_type_hint_resolves`). `__init__.py` names each class as of
+  `ltr8.uuid`, and what reads the hints of a class looks for their names there. So no module has
+  `from __future__ import annotations`, which would leave a hint as a name.
+- **The wheel holds nothing outside `ltr8/uuid/`** (`scripts/smoke.sh`). An `ltr8/__init__.py`
+  would hide `ltr8.iregex`.
+- **The public surface is exactly what `test_surface.py` lists.** The least is public: a name can be
+  added after 1.0.0 and not removed.
+- **The README's examples answer as they are written** (`test_readme.py`).
+
+## Its design in Python
+
+These are this port's own choices, in Python's idiom.
+
+- The value is `uuid.UUID`. The library returns the host's type from every read, and it is the type
+  of `NIL` and `MAX`.
+- A text is a `str`, and an index, `pos` and `endpos` count code points. Bytes are a `TypeError`,
+  so the port lacks the capability `octets`. It asks the two cases of a lone surrogate.
+- The text of a read, and the one argument of every other function, is passed by its place alone,
+  so its name is no promise. `pos` and `endpos` are passed by place or by name, and every option by
+  keyword.
+- The reasons are the suite's strings, and a constraint is its option's name in upper case.
+- `try_parse_uuid` answers None for every refusal, and only for a refusal: a wrong type still
+  raises. `is_valid_uuid` is `try_parse_uuid(...) is not None`.
+- An option is unset where it is `None`. A list of options may be any iterable of `str` or of `int`
+  that is no `str` or `bytes`, and a parser holds it as a `frozenset`, which `variants` and
+  `versions` answer.
+- A list that is wrong in its values is a `ValueError`, and one wrong in its types, a `bool`
+  among them, is a `TypeError`.
+- No read of the octets is public: `uuid.UUID(bytes=octets)` and `value.bytes` are the host's, and
+  the host refuses 15 octets and 17.
+- The port has no read that answers why a text is refused without raising it, and no judgement of a
+  value by the options apart from a read, for the surface asks neither of Python.

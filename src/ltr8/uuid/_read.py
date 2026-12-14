@@ -42,7 +42,9 @@ def _refusal(text: str, start: int, end: int) -> UuidSyntaxError:
     grow with a longer text.
     """
     for place in range(min(end - start, _LENGTH)):
-        found = text[start + place]
+        # By ``str``'s own method: a subclass's ``__getitem__`` and ``__repr__`` are its own, and
+        # a message shows the character of the text.
+        found = str.__getitem__(text, start + place)
         if place in _HYPHENS:
             if found != "-":
                 return UuidSyntaxError(

@@ -236,3 +236,35 @@ def test_holds_the_text_by_its_traceback_alone() -> None:
     error.with_traceback(None)
     gc.collect()
     assert document() is None
+
+
+class _Odd(str):
+    """A ``str`` whose own methods say what is not so: a ``str`` subclass such as ``Markup``."""
+
+    __slots__ = ()
+
+    def __getitem__(self, key: Any) -> Any:
+        return "X" if isinstance(key, int) else _Odd("X" * len(range(*key.indices(len(self)))))
+
+    def __repr__(self) -> str:
+        return "<Odd>"
+
+
+@pytest.mark.parametrize(
+    ("text", "kind", "place"),
+    [
+        (VALID[:8] + "$" + VALID[9:], "no hyphen", 8),
+        (VALID[:3] + "$" + VALID[4:], "no hexadecimal digit", 3),
+        ("$" + VALID[1:], "no hexadecimal digit", 0),
+    ],
+)
+def test_a_message_shows_the_character_of_a_str_subclass_and_not_its_own(
+    text: str, kind: str, place: int
+) -> None:
+    with pytest.raises(UuidSyntaxError) as caught:
+        parse_uuid(_Odd(text))
+    assert str(caught.value) == f"{kind} at index {place}, found '$'"
+    # In a part of a larger text, whose index counts from the start of the text.
+    with pytest.raises(UuidSyntaxError) as ranged:
+        parse_uuid(_Odd("[" + text + "]"), 1, 37)
+    assert str(ranged.value) == f"{kind} at index {place + 1}, found '$'"

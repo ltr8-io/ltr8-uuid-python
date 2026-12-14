@@ -53,5 +53,5 @@ def test_the_examples_answer_as_written() -> None:
 def test_names_every_public_name_and_the_conformance_counts() -> None:
     for name in library.__all__:
         assert f"`{name}" in README, name
-    assert "skips the 42 cases of the capability `octets`" in README
+    assert "skips the 165 cases of the capability `octets`" in README
     assert "runs the other 1,648" in README

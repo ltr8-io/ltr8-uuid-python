@@ -62,7 +62,7 @@ FAMILIES = {
     "grammar.json": 452,
     "lengths.json": 47,
     "module-tables.json": 24,
-    "octets.json": 42,
+    "octets.json": 165,
     "options.json": 114,
     "rfc-examples.json": 16,
     "sampled.json": 400,
@@ -71,9 +71,9 @@ FAMILIES = {
     "versions.json": 48,
     "writes.json": 32,
 }
-TOTAL = 1_690
+TOTAL = 1_813
 # What the hub's README lists under The capabilities, by the number of cases that mark each.
-CAPABILITIES = {"octets": 42, "lone_surrogates": 2}
+CAPABILITIES = {"octets": 165, "lone_surrogates": 2}
 # The port reads a ``str``, and a ``bytes`` is a ``TypeError``, so it lacks the one capability.
 # ``docs/differences.md`` of the hub states it.
 DECLARED = frozenset({"octets"})
@@ -276,7 +276,7 @@ def test_asks_every_case_there_is() -> None:
     # A declaration marks a case, and the cases skipped are exactly those it marks.
     assert marked.keys() >= DECLARED
     skipped = [case for case in cases if not _is_run(case)]
-    assert len(skipped) == CAPABILITIES["octets"] == 42
+    assert len(skipped) == CAPABILITIES["octets"] == 165
     assert all(case.octets is not None for case in skipped)
     assert len(cases) - len(skipped) == 1_648
     # The three cases whose version no whole number of this port's type refuses are run: an ``int``

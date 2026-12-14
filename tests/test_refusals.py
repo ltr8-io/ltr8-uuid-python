@@ -15,7 +15,9 @@ from ltr8.uuid import (
     UuidError,
     UuidParser,
     UuidSyntaxError,
+    is_valid_uuid,
     parse_uuid,
+    try_parse_uuid,
 )
 
 VALID = "c232ab00-9414-11ec-b3c8-9f6bdeced846"
@@ -236,3 +238,81 @@ def test_holds_the_text_by_its_traceback_alone() -> None:
     error.with_traceback(None)
     gc.collect()
     assert document() is None
+
+
+def _overridden() -> type[str]:
+    """
+    A ``str`` subclass that overrides every method of ``str`` that it can. Each says what is not so
+    or raises, so that a library that runs one of them is seen: ``Markup`` overrides several.
+    """
+
+    def raises(name: str) -> Any:
+        def method(self: str, *given: Any, **keywords: Any) -> Any:
+            raise AssertionError(f"the subclass's {name} was run")
+
+        return method
+
+    kept = {
+        "__new__", "__init__", "__class__", "__getattribute__", "__init_subclass__",
+        "__subclasshook__", "__dir__", "__sizeof__", "__reduce__", "__reduce_ex__",
+        "__getnewargs__", "__setattr__", "__delattr__", "__doc__", "__str__", "__eq__",
+        "__ne__", "__hash__", "__repr__", "__len__", "__getitem__", "__format__",
+    }  # fmt: skip
+    members = {
+        name: raises(name) for name in dir(str) if name not in kept and callable(getattr(str, name))
+    }
+    members["__len__"] = lambda self: 0
+    members["__getitem__"] = lambda self, key: (
+        "X" if isinstance(key, int) else "X" * len(range(*key.indices(10)))
+    )
+    members["__repr__"] = lambda self: "<Odd>"
+    members["__str__"] = lambda self: "<Odd>"
+    members["__format__"] = lambda self, spec: "<Odd>"
+    members["__eq__"] = lambda self, other: True
+    members["__hash__"] = lambda self: 0
+    return type("Odd", (str,), members)
+
+
+_Odd = _overridden()
+
+
+@pytest.mark.parametrize(
+    ("text", "kind", "place"),
+    [
+        (VALID[:8] + "$" + VALID[9:], "no hyphen", 8),
+        (VALID[:3] + "$" + VALID[4:], "no hexadecimal digit", 3),
+        ("$" + VALID[1:], "no hexadecimal digit", 0),
+    ],
+)
+def test_a_message_shows_the_character_of_a_str_subclass_and_not_its_own(
+    text: str, kind: str, place: int
+) -> None:
+    with pytest.raises(UuidSyntaxError) as caught:
+        parse_uuid(_Odd(text))
+    assert str(caught.value) == f"{kind} at index {place}, found '$'"
+    # In a part of a larger text, whose index counts from the start of the text.
+    with pytest.raises(UuidSyntaxError) as ranged:
+        parse_uuid(_Odd("[" + text + "]"), 1, 37)
+    assert str(ranged.value) == f"{kind} at index {place + 1}, found '$'"
+
+
+@pytest.mark.parametrize("text", [VALID, VALID[:30], VALID + "0", VALID[:8] + "$" + VALID[9:], ""])
+def test_a_str_subclass_is_read_as_the_str_it_is_by_every_read(text: str) -> None:
+    odd = _Odd(text)
+    parser = UuidParser()
+    try:
+        expected: object = parse_uuid(text)
+    except UuidSyntaxError as error:
+        expected = (error.reason, error.index)
+    valid = expected == parse_uuid(VALID) if not isinstance(expected, tuple) else False
+    for read in (parse_uuid, parser.parse):
+        try:
+            answer: object = read(odd)
+        except UuidSyntaxError as error:
+            answer = (error.reason, error.index)
+        assert answer == expected
+    assert is_valid_uuid(odd) is valid
+    assert parser.is_valid(odd) is valid
+    assert (try_parse_uuid(odd) is not None) is valid
+    assert (parser.try_parse(odd) is not None) is valid
+    assert is_valid_uuid(_Odd("[" + text + "]"), 1, 1 + len(text)) is valid

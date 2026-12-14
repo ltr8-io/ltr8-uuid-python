@@ -11,10 +11,10 @@ A Python library, `ltr8.uuid`. It depends on nothing. Every module but `__init__
 
 **The value is the standard library's `uuid.UUID`, and the port defines no type for one.** It reads
 the text itself, strictly, since `uuid.UUID(text)` takes braces, `urn:uuid:`, no hyphens, hyphens
-anywhere, `0x` and `_`. It answers the variant and the time itself, since the host has no variant
-and its `time` is a number in every variant and version. Where the host answers rightly the port
-adds no name, and a test holds the answer: the text, the 16 octets, the version, the order,
-equality.
+anywhere, `0x` and `_`. It answers the variant and the time itself, since the host's `variant`
+answers strings of its own, not the four names of the suite, and its `time` is a number in every
+variant and version. Where the host answers rightly the port adds no name, and a test holds the
+answer: the text, the 16 octets, the version, the order, equality.
 `re` is the engine of the read, with every digit written as `[0-9A-Fa-f]`. No `int(text, 16)` or
 `UUID(text)` judges a text: `int` is called on one already judged, to make the value.
 
@@ -149,11 +149,12 @@ Each is easy to break silently; the test that holds it is named.
   there is (`test_reads.py::test_a_digit_is_one_of_ascii_in_every_script`). `\d`, `str.isdigit` and
   `int(text, 16)` take the digits of every script, and the suite would not show it.
 - **A read looks at 36 characters at most, and copies none of the rest**
-  (`test_reads.py::test_reads_no_more_than_36_characters_and_copies_none_of_the_rest`,
-  `test_ranges.py::test_copies_nothing_of_the_rest`). A refusal costs the same for a text of ten
-  million characters as for one of forty.
-- **`pos` and `endpos` are held to the text as `re` holds them**, an index counts from the start of
-  the text, and what stands around a part changes no answer (`test_ranges.py`).
+  (`test_reads.py::test_looks_at_36_characters_and_no_more_of_a_text_it_refuses`,
+  `::test_costs_the_same_in_a_very_large_text`, `test_ranges.py::test_copies_nothing_of_the_rest`).
+  A refusal costs the same for a text of ten million characters as for one of forty.
+- **`pos` and `endpos` are held to the text as `re` holds them**, but that an index too large to
+  hold is held too, where `re` raises. An index counts from the start of the text, and what stands
+  around a part changes no answer (`test_ranges.py`).
 - **The reads agree with a second reading** that shares no code with them: the verdict and the
   octets by `bytes.fromhex`, the reason and the index by a walk of the template, and the variant,
   the version and the time by the digits of the text (`test_differential.py`).
@@ -181,15 +182,23 @@ Each is easy to break silently; the test that holds it is named.
   `::test_the_ends_of_version_7s_time`). A `datetime` or a `float` would lose it.
 - **A variant is the first digit of the fourth group**, `0` to `7` the first
   (`test_inspect.py::test_the_variant_is_the_first_digit_of_the_fourth_group`).
+- **A parser holds the library's own strings and plain `int`s**, and not the caller's objects
+  (`test_options.py::test_holds_its_own_strings_and_ints`).
 - **A list of options admits what it holds**: `None` is unset, an empty list and a list no UUID
   meets make no parser, a thing named twice is named once, and a `bool` is no version
   (`test_options.py`).
-- **No attribute of a refusal holds the text, and a message shows one character at most**, as an
-  escape. Its traceback does hold the text, as any exception's does
-  (`test_refusals.py::test_a_message_shows_at_most_one_character_of_the_text_and_is_ascii`,
-  `::test_keeps_nothing_of_the_text`, `::test_holds_the_text_by_its_traceback_alone`). A refusal
-  pickles and copies whole, with what a caller added (`::test_pickles_and_copies_whole`). An
-  exception that does not pickle breaks the pool of the process that raises it.
+- **The message of a refusal is safe to log, and the refusal is not always.** A message is exactly
+  the one stated, shows one character of the text at most, as an escape, quotes no UUID, and no
+  value of any length given as an option
+  (`test_refusals.py::test_every_message_is_as_stated_over_a_range`,
+  `::test_a_message_of_a_constraint_is_as_stated_and_quotes_no_uuid` and
+  `test_options.py::test_a_value_of_any_size_is_refused_without_being_quoted`). No attribute of a
+  `UuidSyntaxError` holds the text, though its traceback does, as any exception's does
+  (`test_refusals.py::test_keeps_nothing_of_the_text`,
+  `::test_holds_the_text_by_its_traceback_alone`). A `UuidConstraintError` carries the UUID in
+  `uuid`, `args` and `repr`. A refusal pickles and copies whole, with what a caller added
+  (`::test_pickles_and_copies_whole`). An exception that does not pickle breaks the pool of the
+  process that raises it.
 - **Every type hint of a public class and function resolves**
   (`test_surface.py::test_every_type_hint_resolves`). `__init__.py` names each class as of
   `ltr8.uuid`, and what reads the hints of a class looks for their names there. So no module has

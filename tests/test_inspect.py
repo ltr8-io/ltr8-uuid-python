@@ -100,7 +100,9 @@ def test_a_time_before_1970_is_rounded_toward_the_past() -> None:
     assert uuid_unix_nanos(before) == -100
     assert uuid_unix_millis(before) == -1
     after = _of(f"{(ticks + 1) & 0xFFFFFFFF:08x}-{field[3:7]}-1{field[:3]}-8000-000000000000")
-    assert uuid_unix_nanos(after) is not None
+    # That interval is the epoch itself.
+    assert uuid_unix_nanos(after) == 0
+    assert uuid_unix_millis(after) == 0
 
 
 def test_the_fields_of_version_1_and_6_are_laid_out_as_the_rfc_does() -> None:
@@ -139,3 +141,21 @@ def test_takes_a_uuid_alone(wrong: Any) -> None:
     for function in (uuid_variant, uuid_timestamp_field, uuid_unix_millis, uuid_unix_nanos):
         with pytest.raises(TypeError, match=r"uuid\.UUID"):
             function(wrong)
+
+
+def test_takes_a_subclass_of_uuid_as_the_uuid_it_is() -> None:
+    class Mine(UUID):
+        __slots__ = ()
+
+    for text, variant, field in (
+        ("c232ab00-9414-11ec-b3c8-9f6bdeced846", "IETF", 0x1EC9414C232AB00),
+        ("1ec9414c-232a-6b00-b3c8-9f6bdeced846", "IETF", 0x1EC9414C232AB00),
+        ("017f22e2-79b0-7cc3-98c4-dc0c0c07398f", "IETF", 0x017F22E279B0),
+        ("00000000-0000-0000-0000-000000000000", "NCS_COMPATIBLE", None),
+        ("ffffffff-ffff-ffff-ffff-ffffffffffff", "RESERVED_FUTURE", None),
+    ):
+        mine, plain = Mine(text), UUID(text)
+        assert uuid_variant(mine) == uuid_variant(plain) == variant
+        assert uuid_timestamp_field(mine) == uuid_timestamp_field(plain) == field
+        assert uuid_unix_nanos(mine) == uuid_unix_nanos(plain)
+        assert uuid_unix_millis(mine) == uuid_unix_millis(plain)

@@ -4,8 +4,9 @@ Reads the text of a UUID strictly, RFC 9562's one form, and says what its bits m
 A UUID is the standard library's ``uuid.UUID``, which this library does not wrap. ``parse_uuid``
 reads 36 characters, groups of 8, 4, 4, 4 and 12 hexadecimal digits separated by hyphens, and
 nothing else: ``uuid.UUID`` takes braces, ``urn:uuid:``, no hyphens and hyphens anywhere. The
-variant of a UUID, its version and its time of versions 1, 6 and 7 are answered here for what the
-standard library's answers are not: its ``time`` is a number in every variant and version.
+variant of a UUID and the time of versions 1, 6 and 7 are answered here, for the standard
+library's ``variant`` answers strings of its own, and its ``time`` is a number in every variant and
+version. Its ``version`` is right, and is its own.
 
 A refusal is a ``UuidError``, which is a ``ValueError``: a ``UuidSyntaxError`` with a reason and an
 index, or a ``UuidConstraintError`` that names the option broken. Beside each read is one whose

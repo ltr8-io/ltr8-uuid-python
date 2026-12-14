@@ -82,38 +82,126 @@ def test_pickles_and_copies_whole(protocol: int) -> None:
             assert restored.args == error.args
 
 
-def test_a_message_shows_at_most_one_character_of_the_text_and_is_ascii() -> None:
+# A document of characters beyond ASCII round the part that is read, so that a message that quotes
+# or counts from the wrong place shows it.
+_BEFORE = "\U000000e9\U0001f600 "
+_AFTER = "\U0001f600\U000000e9-0"
+_START = len(_BEFORE)
+
+
+def _message(read: Callable[..., object], part: str, *, rest: str = _AFTER) -> tuple[str, str, int]:
+    """The error a read of ``part``, in a document that goes on after it, raises."""
+    with pytest.raises(UuidError) as caught:
+        read(_BEFORE + part + rest, _START, _START + len(part))
+    error = caught.value
+    return type(error).__name__, str(error), getattr(error, "index", -1)
+
+
+def test_every_message_is_as_stated_over_a_range() -> None:
+    parser = UuidParser()
+    for read in (parse_uuid, parser.parse):
+        assert _message(read, VALID[:12] + "\U0001f600" + VALID[13:]) == (
+            "UuidSyntaxError",
+            "no hexadecimal digit at index 15, found '\\U0001f600'",
+            _START + 12,
+        )
+        assert _message(read, VALID[:8] + "\U000000e9" + VALID[9:]) == (
+            "UuidSyntaxError",
+            "no hyphen at index 11, found '\\xe9'",
+            _START + 8,
+        )
+        assert _message(read, VALID[:30]) == (
+            "UuidSyntaxError",
+            "the text ends at index 33, before the 36 characters of a UUID",
+            _START + 30,
+        )
+        assert _message(read, VALID[:30] + "\U0001f600") == (
+            "UuidSyntaxError",
+            "no hexadecimal digit at index 33, found '\\U0001f600'",
+            _START + 30,
+        )
+        # The part is cut off by ``endpos``, so what follows it is not read: the 37th character.
+        with pytest.raises(UuidSyntaxError) as caught:
+            read(_BEFORE + VALID + _AFTER, _START, _START + 37)
+        assert str(caught.value) == "the text goes on past the 36 characters of a UUID, at index 39"
+        assert caught.value.index == _START + 36
+        # Every character of the part is looked at before its length, and the index is the first.
+        assert _message(read, VALID[:4] + "\U000000e9" + VALID[5:] + "0") == (
+            "UuidSyntaxError",
+            "no hexadecimal digit at index 7, found '\\xe9'",
+            _START + 4,
+        )
+    # A control character, a lone surrogate and a newline are escapes too, and one character is all.
+    for character, shown in (
+        ("\x00", "'\\x00'"),
+        ("\n", "'\\n'"),
+        ("\ud800", "'\\ud800'"),
+        ("\U0001f600", "'\\U0001f600'"),
+    ):
+        assert _message(parse_uuid, character + "SECRETSECRET")[1] == (
+            f"no hexadecimal digit at index {_START}, found {shown}"
+        )
+
+
+def test_a_message_of_a_constraint_is_as_stated_and_quotes_no_uuid() -> None:
+    for options, text, message, constraint in (
+        (
+            {"variants": ["IETF"]},
+            "00000000-0000-0000-0000-000000000000",
+            "the variant is NCS_COMPATIBLE, which the parser does not admit",
+            "VARIANTS",
+        ),
+        (
+            {"variants": ["IETF"]},
+            "00000000-0000-0000-e000-000000000000",
+            "the variant is RESERVED_FUTURE, which the parser does not admit",
+            "VARIANTS",
+        ),
+        (
+            {"versions": [4]},
+            VALID,
+            "the version is 1, which the parser does not admit",
+            "VERSIONS",
+        ),
+        (
+            {"versions": [4]},
+            "00000000-0000-0000-0000-000000000000",
+            "the version is none, as the variant has no version, which the parser does not admit",
+            "VERSIONS",
+        ),
+    ):
+        parser = UuidParser(**options)
+        with pytest.raises(UuidConstraintError) as caught:
+            parser.parse(_BEFORE + text + _AFTER, _START, _START + 36)
+        assert str(caught.value) == message
+        assert caught.value.constraint == constraint
+        assert caught.value.uuid == UUID(text)
+        shown = repr(caught.value)
+        assert text not in message
+        assert text.replace("-", "") not in message
+        # The error is not the message: it carries the UUID, in ``args`` and in its ``repr``.
+        assert caught.value.args == (message, constraint, UUID(text))
+        assert str(UUID(text)) in shown
+
+
+def test_no_message_quotes_a_run_of_the_text() -> None:
     secret = "SECRETSECRETSECRET"
     for text in (
         VALID[:8] + "x" + secret,
         secret,
         VALID[:12] + "\U0001f600" + secret,
-        VALID[:12] + chr(0xE9) + secret,
-        VALID[:12] + "\ud800" + secret,
-        VALID[:12] + "\x00" + secret,
-        VALID[:8] + "\n" + secret,
         VALID + secret,
         VALID[:30] + secret[:3],
+        VALID[:20],
+        VALID[:35],
+        VALID + "0",
     ):
         with pytest.raises(UuidSyntaxError) as caught:
             parse_uuid(text)
         message = str(caught.value)
         assert "SECRET" not in message
         assert message.isascii()
-        # No run of the text that it was read from, whole or in part, is quoted.
         assert not any(text[place : place + 6] in message for place in range(len(text) - 5))
-    for text in (VALID[:20], VALID[:35], VALID + "0", VALID[:12]):
-        with pytest.raises(UuidSyntaxError) as caught:
-            parse_uuid(text)
-        message = str(caught.value)
-        assert not any(text[place : place + 6] in message for place in range(len(text) - 5))
-    with pytest.raises(UuidSyntaxError) as caught:
-        parse_uuid(VALID[:12] + "\U0001f600")
-    assert str(caught.value) == r"no hexadecimal digit at index 12, found '\U0001f600'"
-    with pytest.raises(UuidConstraintError) as other:
-        UuidParser(versions=[4]).parse(VALID)
-    assert VALID not in str(other.value)
-    assert VALID.replace("-", "") not in str(other.value)
 
 
 def test_keeps_nothing_of_the_text() -> None:

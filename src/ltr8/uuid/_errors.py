@@ -19,10 +19,10 @@ class UuidSyntaxError(UuidError):
     """
     Raised when a text is no UUID.
 
-    ``str(error)`` is for reading and may be logged whatever the text. It shows at most one
-    character of it, as an escape where that is a control character or beyond ASCII. No attribute
-    holds the text. The traceback of an error that was caught does, as any exception's does:
-    ``error.with_traceback(None)`` lets go of it.
+    ``str(error)``, the message, is for reading and may be logged whatever the text. It shows at
+    most one character of it, as an escape where that is a control character or beyond ASCII. No
+    attribute holds the text. The traceback of an error that was caught does, as any exception's
+    does: ``error.with_traceback(None)`` lets go of it.
 
     Attributes:
         reason: Why the text was refused. The characters are judged first, from the first, and the
@@ -57,7 +57,9 @@ class UuidConstraintError(UuidError):
     """
     Raised when a text is a UUID that the options of a ``UuidParser`` do not admit. It has no index.
 
-    ``str(error)`` is for reading and shows nothing of the text.
+    ``str(error)``, the message, is for reading and may be logged: it shows the variant or the
+    version that was refused, and nothing of the text. The error itself is not as safe to log, since
+    it carries the UUID that was read, in ``uuid``, in ``args`` and in its ``repr``.
 
     Attributes:
         constraint: The option that refused it. ``'VARIANTS'`` is judged first. ``'VERSIONS'``

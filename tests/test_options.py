@@ -1,6 +1,7 @@
 """The options of a parser: what makes none, what it admits, and what Python asks of it."""
 
 import copy
+import enum
 import pickle
 from typing import Any
 from uuid import UUID
@@ -187,3 +188,60 @@ def test_an_empty_list_is_no_list_that_is_unset() -> None:
         ANY_PARSER(variants=[])
     with pytest.raises(ValueError, match="empty"):
         ANY_PARSER(versions=())
+
+
+class _Four(enum.IntEnum):
+    FOUR = 4
+
+
+class _Ietf(enum.StrEnum):
+    IETF = "IETF"
+
+
+def test_holds_its_own_strings_and_ints() -> None:
+    # An enum given is no part of what a parser shows or pickles.
+    parser: UuidParser = ANY_PARSER(variants=[_Ietf.IETF], versions=[_Four.FOUR])
+    assert parser.variants is not None
+    assert parser.versions is not None
+    (variant,) = parser.variants
+    (version,) = parser.versions
+    assert (type(variant), type(version)) == (str, int)
+    assert repr(parser) == "UuidParser(variants=['IETF'], versions=[4])"
+    stored = pickle.dumps(parser)
+    assert b"test_options" not in stored
+    assert b"Enum" not in stored
+    assert pickle.loads(stored) == parser
+    assert parser.is_valid(V4)
+
+
+def test_a_value_of_any_size_is_refused_without_being_quoted() -> None:
+    wrongs: list[dict[str, Any]] = [
+        {"versions": [10**5000]},
+        {"versions": [-(10**5000)]},
+        {"variants": ["x" * 1_000_000]},
+        {"variants": [""]},
+        {"variants": [b"x" * 1_000_000]},
+        {"variants": "x" * 1_000_000},
+        {"versions": b"\x04"},
+        {"versions": b"\x04" * 1_000_000},
+        {"versions": ["4" * 1_000_000]},
+        {"versions": [4.5e300]},
+        {"versions": 10**5000},
+        {"variants": [], "versions": []},
+    ]
+    for options in wrongs:
+        with pytest.raises((TypeError, ValueError)) as caught:
+            ANY_PARSER(**options)
+        assert len(str(caught.value)) < 100, options.keys()
+        assert str(caught.value).isascii()
+    with pytest.raises(ValueError, match="a version") as caught:
+        ANY_PARSER(versions=[10**5000])
+    assert str(caught.value) == "a version is from 0 to 15"
+    with pytest.raises(ValueError, match="a variant") as caught:
+        ANY_PARSER(variants=["x" * 1_000_000])
+    assert str(caught.value) == (
+        "a variant is one of NCS_COMPATIBLE, IETF, MICROSOFT_COMPATIBLE, RESERVED_FUTURE"
+    )
+    with pytest.raises(TypeError) as caught:
+        ANY_PARSER(versions=b"\x04")
+    assert str(caught.value) == "versions must be a list of values, not bytes"

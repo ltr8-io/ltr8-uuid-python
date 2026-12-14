@@ -82,6 +82,22 @@ def test_holds_both_to_the_text_as_re_does() -> None:
             assert is_valid_uuid(VALID, pos, endpos) == expected, (pos, endpos)
 
 
+def test_holds_an_index_too_large_to_hold_to_the_text_where_re_raises() -> None:
+    large = 10**30
+    with pytest.raises(OverflowError):
+        re.compile("a").match("a", large)
+    assert str(parse_uuid(VALID, -large, large)) == VALID
+    assert str(PARSER.parse(VALID, -large)) == VALID
+    for read in (parse_uuid, PARSER.parse):
+        for pos, endpos in ((large, large), (large, 0), (0, -large), (36, -large)):
+            with pytest.raises(UuidSyntaxError) as caught:
+                read(VALID, pos, endpos)
+            expected = 36 if pos in (large, 36) else 0
+            assert (caught.value.reason, caught.value.index) == ("LENGTH", expected)
+    assert try_parse_uuid(VALID, large) is None
+    assert not is_valid_uuid(VALID, large)
+
+
 @pytest.mark.parametrize("wrong", ["1", 0.0, 3.0, None])
 def test_takes_an_index_alone(wrong: Any) -> None:
     for read in (parse_uuid, try_parse_uuid, is_valid_uuid, PARSER.parse, PARSER.is_valid):

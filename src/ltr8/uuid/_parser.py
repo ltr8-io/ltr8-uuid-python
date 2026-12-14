@@ -3,7 +3,7 @@
 import sys
 from collections.abc import Callable, Iterable
 from functools import partial
-from typing import Any, cast, final, get_args
+from typing import Any, final, get_args
 from uuid import UUID
 
 from ._errors import UuidConstraintError, UuidError, Variant
@@ -11,15 +11,9 @@ from ._inspect import uuid_variant
 from ._read import read
 
 _VARIANTS: tuple[Variant, ...] = get_args(Variant)
+# Each name by its own string, so that what a parser holds is the library's and not the caller's.
+_OWN: dict[str, Variant] = {name: name for name in _VARIANTS}
 _VERSIONS = range(16)
-
-
-def attempt(read_of: Callable[[], UUID]) -> UUID | None:
-    """What the read answers, with None in place of its refusal."""
-    try:
-        return read_of()
-    except UuidError:
-        return None
 
 
 def parse_uuid(text: str, /, pos: int = 0, endpos: int = sys.maxsize) -> UUID:
@@ -29,8 +23,9 @@ def parse_uuid(text: str, /, pos: int = 0, endpos: int = sys.maxsize) -> UUID:
     no 32 digits without hyphens, no space around it, and no digit of another script.
 
     ``pos`` and ``endpos`` read a part of a larger text with no copy of the rest, as
-    ``re.Pattern.match`` takes them. The whole part has to be a UUID, and an index counts from the
-    start of the text.
+    ``re.Pattern.match`` takes them: a negative one is 0, and one past the text is its end. Where
+    ``re`` raises an ``OverflowError`` for an index too large to hold, this holds it to the text.
+    The whole part has to be a UUID, and an index counts from the start of the text.
 
     Raises:
         UuidSyntaxError: if the text is no UUID.
@@ -41,7 +36,10 @@ def parse_uuid(text: str, /, pos: int = 0, endpos: int = sys.maxsize) -> UUID:
 
 def try_parse_uuid(text: str, /, pos: int = 0, endpos: int = sys.maxsize) -> UUID | None:
     """As ``parse_uuid``, with None in place of its refusal. A wrong type still raises."""
-    return attempt(partial(read, text, pos, endpos))
+    try:
+        return read(text, pos, endpos)
+    except UuidError:
+        return None
 
 
 def is_valid_uuid(text: str, /, pos: int = 0, endpos: int = sys.maxsize) -> bool:
@@ -66,8 +64,9 @@ def _variants(given: Iterable[str] | None) -> frozenset[Variant] | None:
         if not isinstance(name, str):
             raise TypeError(f"a variant must be a str, not {type(name).__name__}")
         if name not in _VARIANTS:
-            raise ValueError(f"{name!a} is no variant: it is one of {', '.join(_VARIANTS)}")
-    return frozenset(cast("list[Variant]", listed))
+            # What is wrong is not quoted, since it may be of any length.
+            raise ValueError(f"a variant is one of {', '.join(_VARIANTS)}")
+    return frozenset(_OWN[name] for name in listed)
 
 
 def _versions(given: Iterable[int] | None) -> frozenset[int] | None:
@@ -79,8 +78,9 @@ def _versions(given: Iterable[int] | None) -> frozenset[int] | None:
         if not isinstance(number, int) or isinstance(number, bool):
             raise TypeError(f"a version must be an int, not {type(number).__name__}")
         if number not in _VERSIONS:
-            raise ValueError(f"{number} is no version: it is from 0 to 15")
-    return frozenset(listed)
+            raise ValueError("a version is from 0 to 15")
+    # Plain ints: an IntEnum given would otherwise be shown and pickled as itself.
+    return frozenset(int.__index__(number) for number in listed)
 
 
 @final
@@ -163,7 +163,10 @@ class UuidParser:
 
     def try_parse(self, text: str, /, pos: int = 0, endpos: int = sys.maxsize) -> UUID | None:
         """As ``parse``, with None in place of either refusal. A wrong type still raises."""
-        return attempt(partial(self.parse, text, pos, endpos))
+        try:
+            return self.parse(text, pos, endpos)
+        except UuidError:
+            return None
 
     def is_valid(self, text: str, /, pos: int = 0, endpos: int = sys.maxsize) -> bool:
         """Whether ``parse`` reads the text, or the part of it, without a refusal."""

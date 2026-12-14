@@ -26,6 +26,9 @@ Nothing is released yet, so there is no package to install.
 
 ## A first look
 
+Import the names, as these examples do. `from ltr8 import uuid` binds the name `uuid`, which hides
+the standard library's module of that name.
+
 ```python
 from ltr8.uuid import parse_uuid, uuid_unix_millis, uuid_variant
 
@@ -124,7 +127,8 @@ keep it, and share it between threads. Every option is passed by keyword.
   same in every port, and a message is this port's own.
 - **A text is a `str`**, and an index counts its code points. Bytes are a `TypeError`: decode them
   first. A text that holds a lone surrogate is refused, as any other character that is no digit is.
-- **A read takes a part of a larger text**, by `pos` and `endpos`, as `re.Pattern.match` does. It
+- **A read takes a part of a larger text**, by `pos` and `endpos`, as `re.Pattern.match` does, but
+  that an index too large to hold is held to the text, where `re` raises an `OverflowError`. It
   copies none of the rest and looks at no more than 36 characters of it. The whole part has to be a
   UUID, and an index counts from the start of the text:
 
@@ -164,14 +168,19 @@ keep it, and share it between threads. Every option is passed by keyword.
   uuid_unix_millis(NIL)  # None
   ```
 
+- **`uuid_variant` stands beside the host's `value.variant`**, which answers the strings RFC 4122
+  named, such as `'specified in RFC 4122'`, and not the four of RFC 9562 that the suite and every
+  port state.
 - **`uuid.UUID.time` is no answer for the time**: it is a number in every variant and version. Use
   `uuid_timestamp_field`.
 - **The text of a UUID is the standard library's**: `str(value)` is 36 characters, in lower case.
   There is no other form written, and none read.
-- **A refusal can be logged whatever the text.** Its message shows one character at most, and a
-  control character or one beyond ASCII as an escape, and no attribute holds the text. The traceback
-  of an error that was caught does hold it, as any exception's does. A caller who keeps errors drops
-  that with `error.with_traceback(None)`.
+- **The message of a refusal, `str(error)`, can be logged whatever the text.** It shows one
+  character at most, and a control character or one beyond ASCII as an escape. A `UuidSyntaxError`
+  has no attribute that holds the text, but its traceback does hold it, as any exception's does: a
+  caller who keeps errors drops that with `error.with_traceback(None)`. A `UuidConstraintError`
+  carries the UUID that was read, in `uuid`, in `args` and in its `repr`, so the error is not as
+  safe to log as its message is.
 - **An argument of the wrong type is a `TypeError`**, also from a read whose name begins `try_`.
 - **No option limits the length of a text.** The form bounds it at 36 characters, and a longer text
   is refused for `LENGTH` at index 36 without its 37th character being read.

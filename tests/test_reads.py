@@ -1,5 +1,6 @@
 """What the suite cannot hold of a text's form: every character, the cost, and what a read takes."""
 
+import contextlib
 import inspect
 import string
 import time
@@ -80,22 +81,82 @@ def test_refuses_at_the_first_character_out_of_place(text: str, reason: str, ind
     assert not is_valid_uuid(text)
 
 
-def test_reads_no_more_than_36_characters_and_copies_none_of_the_rest() -> None:
-    # A text of 10 million characters, refused where it goes on past the 36th.
-    text = VALID + "\U000000e9" * 10_000_000
+LOG: list[object] = []
+
+
+class _Watched(str):
+    """A ``str`` that says what is asked of it: each method called, and each index looked at."""
+
+    __slots__ = ()
+
+    def __getattribute__(self, name: str) -> Any:
+        LOG.append(name)
+        return super().__getattribute__(name)
+
+    def __getitem__(self, key: Any) -> Any:
+        LOG.append(("item", key))
+        return super().__getitem__(key)
+
+
+def _asked(read: Any, text: str, *arguments: int) -> list[object]:
+    LOG.clear()
+    with contextlib.suppress(UuidSyntaxError):
+        read(text, *arguments)
+    return list(LOG)
+
+
+def test_looks_at_36_characters_and_no_more_of_a_text_it_refuses() -> None:
+    parser = UuidParser()
+    reads = (parse_uuid, try_parse_uuid, is_valid_uuid, parser.parse, parser.try_parse)
+    for read in reads:
+        for part in (VALID[:20] + "!" + "0" * 5000, VALID + "0" * 5000, VALID[:10], VALID):
+            before = "\U000000e9" * 7
+            text = _Watched(before + part + "~" * 5000)
+            for arguments in ((), (7,), (7, 7 + len(part)), (7, 7 + len(part[:40]))):
+                asked = _asked(read, text, *arguments)
+                # No method of the text, no slice, and no more than its 36 characters, by index.
+                assert all(isinstance(entry, tuple) and entry[0] == "item" for entry in asked)
+                assert all(type(entry[1]) is int for entry in asked), asked  # type: ignore[index]
+                assert len(asked) <= 36, (read, len(asked))
+
+
+def test_looks_at_nothing_of_a_text_it_reads() -> None:
+    assert _asked(parse_uuid, _Watched("~" * 9 + VALID + "~" * 9), 9, 45) == []
+
+
+def test_costs_the_same_in_a_very_large_text() -> None:
+    # The same reads of a small part, in a text of 10 million characters and by themselves.
+    part = VALID[:20] + "!" + VALID[21:]
+    large = "\U000000e9" * 5_000_000 + part + "\U000000e9" * 5_000_000
+    start = 5_000_000
+    parser = UuidParser()
+
+    def run(text: str, pos: int, repeated: int) -> float:
+        """The time of one round of three reads."""
+        started = time.perf_counter()
+        for _ in range(repeated):
+            assert try_parse_uuid(text, pos, pos + 37) is None
+            assert not parser.is_valid(text, pos, pos + 36)
+            assert not is_valid_uuid(text, pos)
+        return (time.perf_counter() - started) / repeated
+
+    run(part, 0, 100)
+    alone = min(run(part, 0, 2_000) for _ in range(3))
+    # Few reads of the large text, so that a scan at each of them fails this at once and not in an
+    # hour.
+    within = min(run(large, start, 5) for _ in range(2))
+    # A scan of the text at each read would take a thousand times as long.
+    assert within < 10 * alone + 0.0001
+    longer = VALID + "\U000000e9" * 10_000_000
     tracemalloc.start()
     try:
         tracemalloc.reset_peak()
-        started = time.perf_counter()
         for _ in range(20):
-            assert _refusal(text) == ("LENGTH", 36)
-            assert not is_valid_uuid(text)
-        elapsed = time.perf_counter() - started
+            assert not is_valid_uuid(large, start)
+            assert _refusal(longer) == ("LENGTH", 36)
         peak = tracemalloc.get_traced_memory()[1]
     finally:
         tracemalloc.stop()
-    # A read of the rest of it would take a second a time.
-    assert elapsed < 0.5
     assert peak < 200_000
 
 

@@ -20,9 +20,14 @@ def span(text: str, pos: int, endpos: int) -> tuple[int, int]:
     The range of ``text`` that ``pos`` and ``endpos`` give, each held to the text as ``re`` holds
     it. Where ``endpos`` is before ``pos`` the range is empty, at ``pos``.
     """
-    if not isinstance(text, str):
+    # A ``str`` is asked its length as it is. An instance of a subclass is asked by ``str``'s own
+    # method, since its ``__len__`` is its own.
+    if type(text) is str:
+        size = len(text)
+    elif isinstance(text, str):
+        size = str.__len__(text)
+    else:
         raise TypeError(f"the text must be a str, not {type(text).__name__}")
-    size = str.__len__(text)
     start = min(max(index(pos), 0), size)
     return start, max(min(index(endpos), size), start)
 
@@ -41,10 +46,14 @@ def _refusal(text: str, start: int, end: int) -> UuidSyntaxError:
     Why the range is no UUID. It looks at 36 characters at most, so the cost of a refusal does not
     grow with a longer text.
     """
-    # The part once, as a plain ``str`` by ``str``'s own method: a subclass's ``__getitem__``,
-    # ``__len__`` and ``__repr__`` are its own, and a message shows the character of the text.
-    plain = str.__getitem__(text, slice(start, min(end, start + _LENGTH)))
-    for place, found in enumerate(plain):
+    # An instance of a subclass is taken once, its part as a plain ``str`` by ``str``'s own method:
+    # its ``__getitem__`` and ``__repr__`` are its own, and a message shows the character of the
+    # text. A ``str`` is read as it is.
+    first = start
+    if type(text) is not str:
+        text, first = str.__getitem__(text, slice(start, min(end, start + _LENGTH))), 0
+    for place in range(min(end - start, _LENGTH)):
+        found = text[first + place]
         if place in _HYPHENS:
             if found != "-":
                 return UuidSyntaxError(

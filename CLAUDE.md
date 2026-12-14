@@ -131,7 +131,7 @@ classifier `Private :: Do Not Upload` has PyPI refuse the package.
 
 Each is easy to break silently; the test that holds it is named.
 
-- **Every case of the suite is asked, and passes**: 1,690 at the pin, of which 42 are skipped, the
+- **Every case of the suite is asked, and passes**: 1,813 at the pin, of which 165 are skipped, the
   cases of the capability `octets`, and 1,648 run, with the count of each file asserted
   (`test_conformance_suite.py::test_answers_every_case` and `::test_asks_every_case_there_is`). Each
   is asked of the plain read, of a parser made with its options or with none, of the read that

@@ -1,0 +1,69 @@
+"""The one form of a UUID's text, RFC 9562 section 4, and its read."""
+
+import re
+import sys
+from operator import index
+from uuid import UUID
+
+from ._errors import UuidSyntaxError
+
+_LENGTH = 36
+# The places of the hyphens, and the digits between them. A digit is written as a range of ASCII:
+# \d, str.isdigit and int() take the digits of every script.
+_FORM = re.compile("-".join(f"[0-9A-Fa-f]{{{width}}}" for width in (8, 4, 4, 4, 12)))
+_HYPHENS = frozenset({8, 13, 18, 23})
+_DIGITS = frozenset("0123456789abcdefABCDEF")
+
+
+def span(text: str, pos: int, endpos: int) -> tuple[int, int]:
+    """
+    The range of ``text`` that ``pos`` and ``endpos`` give, each held to the text as ``re`` holds
+    it. Where ``endpos`` is before ``pos`` the range is empty, at ``pos``.
+    """
+    if not isinstance(text, str):
+        raise TypeError(f"the text must be a str, not {type(text).__name__}")
+    size = len(text)
+    start = min(max(index(pos), 0), size)
+    return start, max(min(index(endpos), size), start)
+
+
+def read(text: str, pos: int = 0, endpos: int = sys.maxsize) -> UUID:
+    """The UUID that the range of the text is, or the refusal of it."""
+    start, end = span(text, pos, endpos)
+    match = _FORM.fullmatch(text, start, end)
+    if match is None:
+        raise _refusal(text, start, end)
+    return UUID(int=int(match[0].replace("-", ""), 16))
+
+
+def _refusal(text: str, start: int, end: int) -> UuidSyntaxError:
+    """
+    Why the range is no UUID. It looks at 36 characters at most, so the cost of a refusal does not
+    grow with a longer text.
+    """
+    for place in range(min(end - start, _LENGTH)):
+        found = text[start + place]
+        if place in _HYPHENS:
+            if found != "-":
+                return UuidSyntaxError(
+                    f"no hyphen at index {start + place}, found {found!a}",
+                    "SEPARATOR",
+                    start + place,
+                )
+        elif found not in _DIGITS:
+            return UuidSyntaxError(
+                f"no hexadecimal digit at index {start + place}, found {found!a}",
+                "DIGIT",
+                start + place,
+            )
+    if end - start < _LENGTH:
+        return UuidSyntaxError(
+            f"the text ends at index {end}, before the 36 characters of a UUID", "LENGTH", end
+        )
+    if end - start == _LENGTH:
+        raise AssertionError("a range of 36 characters in the form was refused")
+    return UuidSyntaxError(
+        f"the text goes on past the 36 characters of a UUID, at index {start + _LENGTH}",
+        "LENGTH",
+        start + _LENGTH,
+    )

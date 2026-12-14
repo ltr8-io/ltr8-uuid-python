@@ -22,7 +22,7 @@ def span(text: str, pos: int, endpos: int) -> tuple[int, int]:
     """
     if not isinstance(text, str):
         raise TypeError(f"the text must be a str, not {type(text).__name__}")
-    size = len(text)
+    size = str.__len__(text)
     start = min(max(index(pos), 0), size)
     return start, max(min(index(endpos), size), start)
 
@@ -41,10 +41,10 @@ def _refusal(text: str, start: int, end: int) -> UuidSyntaxError:
     Why the range is no UUID. It looks at 36 characters at most, so the cost of a refusal does not
     grow with a longer text.
     """
-    for place in range(min(end - start, _LENGTH)):
-        # By ``str``'s own method: a subclass's ``__getitem__`` and ``__repr__`` are its own, and
-        # a message shows the character of the text.
-        found = str.__getitem__(text, start + place)
+    # The part once, as a plain ``str`` by ``str``'s own method: a subclass's ``__getitem__``,
+    # ``__len__`` and ``__repr__`` are its own, and a message shows the character of the text.
+    plain = str.__getitem__(text, slice(start, min(end, start + _LENGTH)))
+    for place, found in enumerate(plain):
         if place in _HYPHENS:
             if found != "-":
                 return UuidSyntaxError(

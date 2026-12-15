@@ -1,7 +1,6 @@
 """The refusals of a text, and of a UUID."""
 
 from typing import Literal, TypeAlias
-from uuid import UUID
 
 # A minor version may add a reason; a caller that matches every reason keeps a default arm.
 Reason: TypeAlias = Literal["DIGIT", "SEPARATOR", "LENGTH"]
@@ -21,10 +20,11 @@ class UuidSyntaxError(UuidError):
     """
     Raised when a text is no UUID.
 
-    ``str(error)``, the message, is for reading and may be logged whatever the text. It shows at
-    most one character of it, as an escape where that is a control character or beyond ASCII. No
-    attribute holds the text. The traceback of an error that was caught does, as any exception's
-    does: ``error.with_traceback(None)`` lets go of it.
+    The error holds nothing of the text: ``str(error)``, the message, states the reason, the index
+    and the length in code points, and is safe to log whatever the text. It has no cause and no
+    context. A caller who shows its text quotes it itself. The
+    traceback of an error that was caught holds the text, as any exception's does:
+    ``error.with_traceback(None)`` lets go of it.
 
     Attributes:
         reason: Why the text was refused. The characters are judged first, from the first, and the
@@ -59,24 +59,21 @@ class UuidConstraintError(UuidError):
     """
     Raised when a text is a UUID that the options of a ``UuidParser`` do not admit. It has no index.
 
-    ``str(error)``, the message, is for reading and may be logged: it shows the variant or the
-    version that was refused, and nothing of the text. The error itself is not as safe to log, since
-    it carries the UUID that was read, in ``uuid``, in ``args`` and in its ``repr``.
+    The error holds nothing of the text or of the UUID read from it: ``str(error)`` names the option
+    that refused it, and is safe to log, and so is the error. A caller who wants the UUID reads the
+    text with ``parse_uuid``, which does not refuse it for its options.
 
     Attributes:
         constraint: The option that refused it. ``'VARIANTS'`` is judged first. ``'VERSIONS'``
             refuses a UUID of the IETF variant whose version is not listed, and one of any other
             variant, which has no version.
-        uuid: The UUID that was refused.
     """
 
     constraint: Constraint
-    uuid: UUID
 
-    def __init__(self, message: str, constraint: Constraint, uuid: UUID) -> None:
-        super().__init__(message, constraint, uuid)
+    def __init__(self, message: str, constraint: Constraint) -> None:
+        super().__init__(message, constraint)
         self.constraint = constraint
-        self.uuid = uuid
 
     def __str__(self) -> str:
         return str(self.args[0])

@@ -1,6 +1,7 @@
 # ltr8-uuid — UUIDs, RFC 9562
 
-A Python library, `ltr8.uuid`. It depends on nothing. Every module but `__init__.py` is private:
+A Python library, `ltr8.uuid`. It depends on nothing, and needs no ltr8-unicode-units: a `str` is
+code points, and no message quotes. Every module but `__init__.py` is private:
 
 | File | What it holds |
 |---|---|
@@ -189,18 +190,18 @@ Each is easy to break silently; the test that holds it is named.
 - **A list of options admits what it holds**: `None` is unset, an empty list and a list no UUID
   meets make no parser, a thing named twice is named once, and a `bool` is no version
   (`test_options.py`).
-- **The message of a refusal is safe to log, and the refusal is not always.** A message is exactly
-  the one stated, shows one character of the text at most, as an escape, quotes no UUID, and no
-  value of any length given as an option
+- **A refusal holds nothing of the input.** A message is exactly the one stated: the reason, the
+  index and, for `LENGTH`, the length in code points, with no character of the text, no name of
+  one and no UUID, and no value of any length given as an option
   (`test_refusals.py::test_every_message_is_as_stated_over_a_range`,
-  `::test_a_message_of_a_constraint_is_as_stated_and_quotes_no_uuid` and
-  `test_options.py::test_a_value_of_any_size_is_refused_without_being_quoted`). No attribute of a
-  `UuidSyntaxError` holds the text, though its traceback does, as any exception's does
-  (`test_refusals.py::test_keeps_nothing_of_the_text`,
-  `::test_holds_the_text_by_its_traceback_alone`). A `UuidConstraintError` carries the UUID in
-  `uuid`, `args` and `repr`. A refusal pickles and copies whole, with what a caller added
-  (`::test_pickles_and_copies_whole`). An exception that does not pickle breaks the pool of the
-  process that raises it.
+  `::test_a_message_of_a_constraint_is_as_stated_and_holds_nothing_of_the_uuid`,
+  `::test_no_message_quotes_a_run_of_the_text` and
+  `test_options.py::test_a_value_of_any_size_is_refused_without_being_quoted`). No attribute holds
+  the text or the UUID, and there is no cause or context
+  (`::test_keeps_nothing_of_the_text`); the traceback of a caught error holds the text, as any
+  exception's does (`::test_holds_the_text_by_its_traceback_alone`). A refusal pickles and copies
+  whole, with what a caller added (`::test_pickles_and_copies_whole`). An exception that does not
+  pickle breaks the pool of the process that raises it.
 - **Every type hint of a public class and function resolves**
   (`test_surface.py::test_every_type_hint_resolves`). `__init__.py` names each class as of
   `ltr8.uuid`, and what reads the hints of a class looks for their names there. So no module has

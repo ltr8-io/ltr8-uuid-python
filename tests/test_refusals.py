@@ -6,7 +6,6 @@ import pickle
 import weakref
 from collections.abc import Callable
 from typing import Any
-from uuid import UUID
 
 import pytest
 
@@ -55,7 +54,7 @@ def test_has_two_types_that_are_each_a_uuid_error_and_a_value_error() -> None:
     assert syntax.__context__ is None
 
 
-def test_carries_its_reason_and_its_index_or_its_constraint_and_the_uuid() -> None:
+def test_carries_its_reason_and_its_index_or_its_constraint() -> None:
     syntax, short, constraint = _errors()
     assert isinstance(syntax, UuidSyntaxError)
     assert isinstance(short, UuidSyntaxError)
@@ -63,8 +62,6 @@ def test_carries_its_reason_and_its_index_or_its_constraint_and_the_uuid() -> No
     assert (syntax.reason, syntax.index) == ("DIGIT", 1)
     assert (short.reason, short.index) == ("LENGTH", 7)
     assert constraint.constraint == "VARIANTS"
-    assert constraint.uuid == UUID(VALID)
-    assert type(constraint.uuid) is UUID
 
 
 @pytest.mark.parametrize("protocol", range(pickle.HIGHEST_PROTOCOL + 1))
@@ -104,71 +101,81 @@ def test_every_message_is_as_stated_over_a_range() -> None:
     for read in (parse_uuid, parser.parse):
         assert _message(read, VALID[:12] + "\U0001f600" + VALID[13:]) == (
             "UuidSyntaxError",
-            "no hexadecimal digit at index 15, found '\\U0001f600'",
+            "no hexadecimal digit at index 15",
             _START + 12,
         )
         assert _message(read, VALID[:8] + "\U000000e9" + VALID[9:]) == (
             "UuidSyntaxError",
-            "no hyphen at index 11, found '\\xe9'",
+            "no hyphen at index 11",
             _START + 8,
         )
         assert _message(read, VALID[:30]) == (
             "UuidSyntaxError",
-            "the text ends at index 33, before the 36 characters of a UUID",
+            "the text has 30 characters, and ends at index 33, before the 36 of a UUID",
             _START + 30,
         )
         assert _message(read, VALID[:30] + "\U0001f600") == (
             "UuidSyntaxError",
-            "no hexadecimal digit at index 33, found '\\U0001f600'",
+            "no hexadecimal digit at index 33",
             _START + 30,
         )
         # The part is cut off by ``endpos``, so what follows it is not read: the 37th character.
         with pytest.raises(UuidSyntaxError) as caught:
             read(_BEFORE + VALID + _AFTER, _START, _START + 37)
-        assert str(caught.value) == "the text goes on past the 36 characters of a UUID, at index 39"
+        assert str(caught.value) == (
+            "the text has 37 characters, and goes on past the 36 of a UUID, at index 39"
+        )
         assert caught.value.index == _START + 36
         # Every character of the part is looked at before its length, and the index is the first.
         assert _message(read, VALID[:4] + "\U000000e9" + VALID[5:] + "0") == (
             "UuidSyntaxError",
-            "no hexadecimal digit at index 7, found '\\xe9'",
+            "no hexadecimal digit at index 7",
             _START + 4,
         )
-    # A control character, a lone surrogate and a newline are escapes too, and one character is all.
-    for character, shown in (
-        ("\x00", "'\\x00'"),
-        ("\n", "'\\n'"),
-        ("\ud800", "'\\ud800'"),
-        ("\U0001f600", "'\\U0001f600'"),
-    ):
+    # A control character, a lone surrogate and a newline are no more shown than any other.
+    for character in ("\x00", "\n", "\ud800", "\U0001f600"):
         assert _message(parse_uuid, character + "SECRETSECRET")[1] == (
-            f"no hexadecimal digit at index {_START}, found {shown}"
+            f"no hexadecimal digit at index {_START}"
         )
 
 
-def test_a_message_of_a_constraint_is_as_stated_and_quotes_no_uuid() -> None:
+def test_the_length_is_counted_in_code_points() -> None:
+    # A character of 1, 2, 3 and 4 octets of UTF-8 each counts one, and so does a lone surrogate.
+    for character in ("0", "\U000000e9", "\U000020ac", "\U0001f600", "\ud800"):
+        for count in (35, 37, 100):
+            text = VALID[:30] + "0" * (count - 30)
+            if character != "0":
+                # Past the 36th the characters are not judged, so any of them is counted.
+                text = VALID + character * (count - 36) if count > 36 else VALID[:count]
+            with pytest.raises(UuidSyntaxError) as caught:
+                parse_uuid(text)
+            assert caught.value.reason == "LENGTH"
+            assert f"the text has {count} characters," in str(caught.value)
+    # Two surrogates are two code points, as Python reads them.
+    with pytest.raises(UuidSyntaxError) as caught:
+        parse_uuid(VALID + "\ud83d\ude00")
+    assert "the text has 38 characters," in str(caught.value)
+
+
+def test_a_message_of_a_constraint_is_as_stated_and_holds_nothing_of_the_uuid() -> None:
     for options, text, message, constraint in (
         (
             {"variants": ["IETF"]},
             "00000000-0000-0000-0000-000000000000",
-            "the variant is NCS_COMPATIBLE, which the parser does not admit",
+            "the variant is not one the parser admits",
             "VARIANTS",
         ),
         (
             {"variants": ["IETF"]},
             "00000000-0000-0000-e000-000000000000",
-            "the variant is RESERVED_FUTURE, which the parser does not admit",
+            "the variant is not one the parser admits",
             "VARIANTS",
         ),
-        (
-            {"versions": [4]},
-            VALID,
-            "the version is 1, which the parser does not admit",
-            "VERSIONS",
-        ),
+        ({"versions": [4]}, VALID, "the version is not one the parser admits", "VERSIONS"),
         (
             {"versions": [4]},
             "00000000-0000-0000-0000-000000000000",
-            "the version is none, as the variant has no version, which the parser does not admit",
+            "the version is not one the parser admits",
             "VERSIONS",
         ),
     ):
@@ -177,13 +184,13 @@ def test_a_message_of_a_constraint_is_as_stated_and_quotes_no_uuid() -> None:
             parser.parse(_BEFORE + text + _AFTER, _START, _START + 36)
         assert str(caught.value) == message
         assert caught.value.constraint == constraint
-        assert caught.value.uuid == UUID(text)
-        shown = repr(caught.value)
-        assert text not in message
-        assert text.replace("-", "") not in message
-        # The error is not the message: it carries the UUID, in ``args`` and in its ``repr``.
-        assert caught.value.args == (message, constraint, UUID(text))
-        assert str(UUID(text)) in shown
+        # The error is its message and its constraint, and no more: not the UUID, in ``args``, in
+        # its ``repr`` or in its attributes, and no cause.
+        assert caught.value.args == (message, constraint)
+        assert vars(caught.value) == {"constraint": constraint}
+        assert text.replace("-", "") not in repr(caught.value).replace("-", "")
+        assert caught.value.__cause__ is None
+        assert caught.value.__context__ is None
 
 
 def test_no_message_quotes_a_run_of_the_text() -> None:
@@ -214,7 +221,7 @@ def test_keeps_nothing_of_the_text() -> None:
     assert vars(caught.value) == {"reason": "DIGIT", "index": 10}
     with pytest.raises(UuidConstraintError) as refused:
         UuidParser(versions=[4]).parse(VALID)
-    assert vars(refused.value) == {"constraint": "VERSIONS", "uuid": UUID(VALID)}
+    assert vars(refused.value) == {"constraint": "VERSIONS"}
 
 
 class _Document(str):
@@ -284,16 +291,16 @@ _Odd = _overridden()
         ("$" + VALID[1:], "no hexadecimal digit", 0),
     ],
 )
-def test_a_message_shows_the_character_of_a_str_subclass_and_not_its_own(
+def test_a_str_subclass_is_judged_by_the_characters_it_is_and_not_its_own(
     text: str, kind: str, place: int
 ) -> None:
     with pytest.raises(UuidSyntaxError) as caught:
         parse_uuid(_Odd(text))
-    assert str(caught.value) == f"{kind} at index {place}, found '$'"
+    assert str(caught.value) == f"{kind} at index {place}"
     # In a part of a larger text, whose index counts from the start of the text.
     with pytest.raises(UuidSyntaxError) as ranged:
         parse_uuid(_Odd("[" + text + "]"), 1, 37)
-    assert str(ranged.value) == f"{kind} at index {place + 1}, found '$'"
+    assert str(ranged.value) == f"{kind} at index {place + 1}"
 
 
 @pytest.mark.parametrize("text", [VALID, VALID[:30], VALID + "0", VALID[:8] + "$" + VALID[9:], ""])

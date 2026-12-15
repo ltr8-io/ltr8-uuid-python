@@ -7,6 +7,7 @@ name = "ltr8-uuid"
 version = "0.0.0.dev0"
 description = "A strict reader of a UUID's text, RFC 9562, and its variant, version and time."
 readme = "README.md"
+authors = [{ name = "David Ryan", email = "oobles@users.noreply.github.com" }]
 requires-python = ">=3.11"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]

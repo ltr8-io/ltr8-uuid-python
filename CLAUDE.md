@@ -1,6 +1,7 @@
 # ltr8-uuid — UUIDs, RFC 9562
 
-A Python library, `ltr8.uuid`. It depends on nothing, and needs no ltr8-unicode-units: a `str` is code points, and no message quotes. Every module but `__init__.py` is private:
+A Python library, `ltr8.uuid`. It depends on nothing, and needs no ltr8-unicode-units: a `str` is
+code points, and no message quotes. Every module but `__init__.py` is private:
 
 | File | What it holds |
 |---|---|

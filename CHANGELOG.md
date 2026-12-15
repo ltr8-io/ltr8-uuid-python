@@ -10,7 +10,7 @@ What each version of `ltr8-uuid` changed. The versions are the project's, the sa
   `LENGTH`, the length in code points (`the text has 37 characters, and goes on past the 36 of a
   UUID, at index 36`). `UuidConstraintError` no longer has `uuid`, and its message no longer names
   the variant or the version. A caller who wants the UUID reads the text with `parse_uuid`.
-- The length is counted in code points, as a `str` has them. The library needs no
+- Changed: the length is counted in code points, as a `str` has them. The library needs no
   `ltr8-unicode-units`: a `str`'s length is `len(text)`, and nothing is quoted.
 
 - Added: the library. `parse_uuid` reads the 36 characters of RFC 9562's text of a UUID to a

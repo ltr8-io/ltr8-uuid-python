@@ -24,7 +24,6 @@ def _constraint(parser: UuidParser, text: str) -> str:
         parser.parse(text)
     assert parser.try_parse(text) is None
     assert not parser.is_valid(text)
-    assert caught.value.uuid == UUID(text)
     return caught.value.constraint
 
 

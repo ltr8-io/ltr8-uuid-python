@@ -44,11 +44,11 @@ def read(text: str, pos: int = 0, endpos: int = sys.maxsize) -> UUID:
 def _refusal(text: str, start: int, end: int) -> UuidSyntaxError:
     """
     Why the range is no UUID. It looks at 36 characters at most, so the cost of a refusal does not
-    grow with a longer text.
+    grow with a longer text. Its message states the reason, the index and the length, and nothing
+    of the characters.
     """
     # An instance of a subclass is taken once, its part as a plain ``str`` by ``str``'s own method:
-    # its ``__getitem__`` and ``__repr__`` are its own, and a message shows the character of the
-    # text. A ``str`` is read as it is.
+    # its ``__getitem__`` is its own. A ``str`` is read as it is.
     first = start
     if type(text) is not str:
         text, first = str.__getitem__(text, slice(start, min(end, start + _LENGTH))), 0
@@ -57,24 +57,25 @@ def _refusal(text: str, start: int, end: int) -> UuidSyntaxError:
         if place in _HYPHENS:
             if found != "-":
                 return UuidSyntaxError(
-                    f"no hyphen at index {start + place}, found {found!a}",
-                    "SEPARATOR",
-                    start + place,
+                    f"no hyphen at index {start + place}", "SEPARATOR", start + place
                 )
         elif found not in _DIGITS:
             return UuidSyntaxError(
-                f"no hexadecimal digit at index {start + place}, found {found!a}",
-                "DIGIT",
-                start + place,
+                f"no hexadecimal digit at index {start + place}", "DIGIT", start + place
             )
-    if end - start < _LENGTH:
+    # A ``str`` is of code points, so the length of the range is its length in code points.
+    length = end - start
+    if length < _LENGTH:
         return UuidSyntaxError(
-            f"the text ends at index {end}, before the 36 characters of a UUID", "LENGTH", end
+            f"the text has {length} characters, and ends at index {end}, before the 36 of a UUID",
+            "LENGTH",
+            end,
         )
-    if end - start == _LENGTH:
+    if length == _LENGTH:
         raise AssertionError("a range of 36 characters in the form was refused")
     return UuidSyntaxError(
-        f"the text goes on past the 36 characters of a UUID, at index {start + _LENGTH}",
+        f"the text has {length} characters, and goes on past the 36 of a UUID, at index "
+        f"{start + _LENGTH}",
         "LENGTH",
         start + _LENGTH,
     )

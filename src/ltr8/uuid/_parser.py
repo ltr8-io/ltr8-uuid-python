@@ -146,19 +146,10 @@ class UuidParser:
             UuidConstraintError: if it is one, and of a variant or a version not admitted.
         """
         value = read(text, pos, endpos)
-        variant = uuid_variant(value)
-        if self._variants is not None and variant not in self._variants:
-            raise UuidConstraintError(
-                f"the variant is {variant}, which the parser does not admit",
-                "VARIANTS",
-                value,
-            )
+        if self._variants is not None and uuid_variant(value) not in self._variants:
+            raise UuidConstraintError("the variant is not one the parser admits", "VARIANTS")
         if self._versions is not None and value.version not in self._versions:
-            raise UuidConstraintError(
-                f"the version is {_say(value.version)}, which the parser does not admit",
-                "VERSIONS",
-                value,
-            )
+            raise UuidConstraintError("the version is not one the parser admits", "VERSIONS")
         return value
 
     def try_parse(self, text: str, /, pos: int = 0, endpos: int = sys.maxsize) -> UUID | None:
@@ -193,7 +184,3 @@ class UuidParser:
 
     def __reduce__(self) -> tuple[Callable[[], "UuidParser"], tuple[()]]:
         return partial(UuidParser, **self._options()), ()
-
-
-def _say(version: int | None) -> str:
-    return "none, as the variant has no version" if version is None else str(version)

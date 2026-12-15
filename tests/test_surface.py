@@ -52,7 +52,6 @@ def test_publishes_these_members() -> None:
     }
     assert inspect.get_annotations(library.UuidConstraintError) == {
         "constraint": library.Constraint,
-        "uuid": UUID,
     }
     assert _public(library.UuidError) == ["add_note", "args", "with_traceback"]
 
@@ -106,7 +105,6 @@ def test_every_type_hint_resolves() -> None:
             get_type_hints(value)
     assert get_type_hints(library.UuidSyntaxError)["reason"] == library.Reason
     assert get_type_hints(library.UuidConstraintError)["constraint"] == library.Constraint
-    assert get_type_hints(library.UuidConstraintError)["uuid"] is UUID
     assert get_type_hints(library.uuid_variant)["return"] == library.Variant
     assert get_type_hints(library.parse_uuid)["return"] is UUID
     assert get_type_hints(library.try_parse_uuid)["return"] == UUID | None

@@ -49,7 +49,7 @@ try:
 except UuidSyntaxError as error:
     error.reason  # 'DIGIT'
     error.index  # 0
-    str(error)  # "no hexadecimal digit at index 0, found '{'"
+    str(error)  # 'no hexadecimal digit at index 0'
 ```
 
 Beside the read are one whose name begins `try_`, for a caller who wants no exception, and one that
@@ -76,7 +76,6 @@ try:
     parser.parse(str(NIL))
 except UuidConstraintError as error:
     error.constraint  # 'VARIANTS'
-    error.uuid  # UUID('00000000-0000-0000-0000-000000000000')
 ```
 
 ## The public surface
@@ -94,7 +93,7 @@ Everything is in `ltr8.uuid`. A UUID is a `uuid.UUID`.
 | The time, in whole milliseconds from 1970          | `uuid_unix_millis(value)`, an `int` or `None`                  |
 | The time, exactly, in nanoseconds from 1970        | `uuid_unix_nanos(value)`, an `int` or `None`                   |
 | The all-zero and the all-one UUIDs                 | `NIL`, `MAX`                                                   |
-| A refusal of a text, and of a UUID                 | `UuidSyntaxError`: `reason`, `index`; `UuidConstraintError`: `constraint`, `uuid`; each a `UuidError` |
+| A refusal of a text, and of a UUID                 | `UuidSyntaxError`: `reason`, `index`; `UuidConstraintError`: `constraint`; each a `UuidError` |
 | The types of those names, to annotate with         | `Reason`, `Constraint`, `Variant`                              |
 
 What the standard library answers rightly, and this library adds nothing to:
@@ -176,12 +175,12 @@ keep it, and share it between threads. Every option is passed by keyword.
   `uuid_timestamp_field`.
 - **The text of a UUID is the standard library's**: `str(value)` is 36 characters, in lower case.
   There is no other form written, and none read.
-- **The message of a refusal, `str(error)`, can be logged whatever the text.** It shows one
-  character at most, and a control character or one beyond ASCII as an escape. A `UuidSyntaxError`
-  has no attribute that holds the text, but its traceback does hold it, as any exception's does: a
-  caller who keeps errors drops that with `error.with_traceback(None)`. A `UuidConstraintError`
-  carries the UUID that was read, in `uuid`, in `args` and in its `repr`, so the error is not as
-  safe to log as its message is.
+- **A refusal holds nothing of the text.** Its message states the reason, the index and, for
+  `LENGTH`, the length in code points, and no character of the text or of the UUID: it is safe to
+  log, and so is the error. `UuidSyntaxError` has `reason` and `index`, and `UuidConstraintError`
+  has `constraint`; neither has a cause. A caller who shows its text quotes it itself. The
+  traceback of an error that was caught holds the text, as any exception's does: a caller who keeps
+  errors drops that with `error.with_traceback(None)`.
 - **An argument of the wrong type is a `TypeError`**, also from a read whose name begins `try_`.
 - **No option limits the length of a text.** The form bounds it at 36 characters, and a longer text
   is refused for `LENGTH` at index 36 without its 37th character being read.

@@ -3,7 +3,9 @@
 from typing import Literal, TypeAlias
 from uuid import UUID
 
+# A minor version may add a reason; a caller that matches every reason keeps a default arm.
 Reason: TypeAlias = Literal["DIGIT", "SEPARATOR", "LENGTH"]
+# A minor version may add a constraint; a caller that matches every constraint keeps a default arm.
 Constraint: TypeAlias = Literal["VARIANTS", "VERSIONS"]
 Variant: TypeAlias = Literal["NCS_COMPATIBLE", "IETF", "MICROSOFT_COMPATIBLE", "RESERVED_FUTURE"]
 

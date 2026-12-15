@@ -124,7 +124,8 @@ keep it, and share it between threads. Every option is passed by keyword.
   of a longer one. Every character before an index is ASCII.
 - **The reasons are three**: `DIGIT`, `SEPARATOR` and `LENGTH`. A constraint is the name of its
   option in upper case: `VARIANTS` or `VERSIONS`. The reason, the index and the constraint are the
-  same in every port, and a message is this port's own.
+  same in every port, and a message is this port's own. A minor version may add a reason or a
+  constraint; a caller that matches every one keeps a default arm.
 - **A text is a `str`**, and an index counts its code points. Bytes are a `TypeError`: decode them
   first. A text that holds a lone surrogate is refused, as any other character that is no digit is.
 - **A read takes a part of a larger text**, by `pos` and `endpos`, as `re.Pattern.match` does, but

@@ -11,8 +11,8 @@ import pytest
 
 from ltr8.uuid import (
     UuidConstraintError,
-    UuidError,
     UuidParser,
+    UuidParserError,
     UuidSyntaxError,
     is_valid_uuid,
     parse_uuid,
@@ -22,8 +22,8 @@ from ltr8.uuid import (
 VALID = "c232ab00-9414-11ec-b3c8-9f6bdeced846"
 
 
-def _errors() -> list[UuidError]:
-    errors: list[UuidError] = []
+def _errors() -> list[UuidParserError]:
+    errors: list[UuidParserError] = []
     reads: list[Callable[[], object]] = [
         lambda: parse_uuid("1-2"),
         lambda: parse_uuid(VALID[:7]),
@@ -32,7 +32,7 @@ def _errors() -> list[UuidError]:
     for read in reads:
         try:
             read()
-        except UuidError as error:
+        except UuidParserError as error:
             errors.append(error)
     assert [type(error) for error in errors] == [UuidSyntaxError] * 2 + [UuidConstraintError]
     return errors
@@ -43,7 +43,7 @@ def test_has_two_types_that_are_each_a_uuid_error_and_a_value_error() -> None:
     assert type(syntax) is UuidSyntaxError
     assert type(constraint) is UuidConstraintError
     for error in (syntax, constraint):
-        assert isinstance(error, UuidError)
+        assert isinstance(error, UuidParserError)
         assert isinstance(error, ValueError)
     assert not issubclass(UuidSyntaxError, UuidConstraintError)
     assert not issubclass(UuidConstraintError, UuidSyntaxError)
@@ -90,7 +90,7 @@ _START = len(_BEFORE)
 
 def _message(read: Callable[..., object], part: str, *, rest: str = _AFTER) -> tuple[str, str, int]:
     """The error a read of ``part``, in a document that goes on after it, raises."""
-    with pytest.raises(UuidError) as caught:
+    with pytest.raises(UuidParserError) as caught:
         read(_BEFORE + part + rest, _START, _START + len(part))
     error = caught.value
     return type(error).__name__, str(error), getattr(error, "index", -1)
@@ -231,11 +231,11 @@ class _Document(str):
 
 
 def test_holds_the_text_by_its_traceback_alone() -> None:
-    def refusal() -> tuple[UuidError, weakref.ref[_Document]]:
+    def refusal() -> tuple[UuidParserError, weakref.ref[_Document]]:
         document = _Document("[" + VALID[:5] + "]")
         try:
             parse_uuid(document, 1, 6)
-        except UuidError as error:
+        except UuidParserError as error:
             return error, weakref.ref(document)
         raise AssertionError("the text was not refused")
 

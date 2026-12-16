@@ -9,14 +9,14 @@ Constraint: TypeAlias = Literal["VARIANTS", "VERSIONS"]
 Variant: TypeAlias = Literal["NCS_COMPATIBLE", "IETF", "MICROSOFT_COMPATIBLE", "RESERVED_FUTURE"]
 
 
-class UuidError(ValueError):
+class UuidParserError(ValueError):
     """
     Raised by every read when it refuses. It is always a ``UuidSyntaxError`` or a
     ``UuidConstraintError``.
     """
 
 
-class UuidSyntaxError(UuidError):
+class UuidSyntaxError(UuidParserError):
     """
     Raised when a text is no UUID.
 
@@ -55,7 +55,7 @@ class UuidSyntaxError(UuidError):
         return str(self.args[0])
 
 
-class UuidConstraintError(UuidError):
+class UuidConstraintError(UuidParserError):
     """
     Raised when a text is a UUID that the options of a ``UuidParser`` do not admit. It has no index.
 

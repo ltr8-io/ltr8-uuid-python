@@ -5,23 +5,26 @@ port; its patch is this port's own.
 
 ## Unreleased
 
-- Changed: the base of every refusal is `UuidParserError`, a `ValueError`, named after the parser
-  that raises it, and no longer `UuidError`. It is a `UuidSyntaxError` or a `UuidConstraintError`,
-  and no other, so a later version may add a kind, and a caller keeps a default arm
-  ([ltr8-io/ltr8-uuid#45](https://github.com/ltr8-io/ltr8-uuid/issues/45)).
-- Changed: the conformance suite is pinned to the hub commit `6927b64`.
-- Changed: a refusal holds nothing of the input
-  ([ltr8-io/ltr8-uuid#35](https://github.com/ltr8-io/ltr8-uuid/issues/35)). A `UuidSyntaxError`
-  message no longer shows a character of the text: it states the reason, the index and, for
-  `LENGTH`, the length in code points (`the text has 37 characters, and goes on past the 36 of a
-  UUID, at index 36`). `UuidConstraintError` no longer has `uuid`, and its message no longer names
-  the variant or the version. A caller who wants the UUID reads the text with `parse_uuid`.
-- Changed: the length is counted in code points, as a `str` has them. The library needs no
-  `ltr8-unicode-units`: a `str`'s length is `len(text)`, and nothing is quoted.
+The first release. It reads the text of a UUID strictly, RFC 9562's one form, and says what its
+bits mean. It makes no UUID
+([ltr8-io/ltr8-uuid#24](https://github.com/ltr8-io/ltr8-uuid/issues/24)).
 
-- Added: the library. `parse_uuid` reads the 36 characters of RFC 9562's text of a UUID to a
-  `uuid.UUID`, and refuses any other text with a `UuidSyntaxError` that gives its reason and its
-  index. `try_parse_uuid` and `is_valid_uuid` answer without an exception. `UuidParser` admits the
-  UUIDs of some variants and versions. `uuid_variant`, `uuid_timestamp_field`, `uuid_unix_millis`
-  and `uuid_unix_nanos` say what the bits of a UUID mean, and the time that a version 1, 6 or 7
-  carries ([ltr8-io/ltr8-uuid#24](https://github.com/ltr8-io/ltr8-uuid/issues/24)).
+- A UUID is the standard library's `uuid.UUID`. `parse_uuid` reads the 36 characters of RFC 9562's
+  text, whole or the part `pos` and `endpos` give, and refuses any other text.
+  `try_parse_uuid` answers `None` in place of a refusal, and `is_valid_uuid` whether the text is a
+  UUID's.
+- `UuidParser` admits the UUIDs of some variants and versions alone, and refuses the rest with a
+  `UuidConstraintError` that names the option.
+- `uuid_variant` answers the variant, and `uuid_timestamp_field`, `uuid_unix_millis` and
+  `uuid_unix_nanos` the time that a version 1, 6 or 7 carries. `NIL` and `MAX` are the two UUIDs
+  the RFC sets aside.
+- Every refusal is a `UuidParserError`, a `ValueError`: a `UuidSyntaxError`, whose `reason`,
+  `LENGTH`, `SEPARATOR` or `DIGIT`, and `index` are the same in every port of the project, or a
+  `UuidConstraintError`, and no other. A later version may add a kind, so a caller keeps a default
+  arm ([ltr8-io/ltr8-uuid#45](https://github.com/ltr8-io/ltr8-uuid/issues/45)).
+- A refusal holds nothing of the input, and is safe to log: its message states the reason, the
+  index and, for `LENGTH`, the length in code points, and no character of the text or of the UUID
+  ([ltr8-io/ltr8-uuid#35](https://github.com/ltr8-io/ltr8-uuid/issues/35)).
+
+It needs Python 3.11 or later and depends on nothing. A `str` is code points, so it needs no
+ltr8-unicode-units to count one.

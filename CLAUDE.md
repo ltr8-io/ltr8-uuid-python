@@ -114,8 +114,9 @@ classifier `Private :: Do Not Upload` has PyPI refuse the package.
    owner `ltr8-io`, repository `ltr8-uuid-python`, workflow `release.yml`, environment `pypi`.
    Without the environment the workflow would wait for nobody.
 2. A pull request sets `version`, in PEP 440's spelling, gives the changelog's section its version
-   and day, and, the first time, removes the classifier and gives the README its install line. On
-   the owner's word its merge commit is tagged `v<version>`.
+   and day, `## <version> - <YYYY-MM-DD>`, and, the first time, removes the classifier and gives the
+   README its install line in place of "Nothing is released yet". On the owner's word, once CI is
+   green for its merge commit on `main`, matched by SHA, that commit is tagged `v<version>`.
 3. The tag runs `.github/workflows/release.yml`. It refuses a tag that is not the version or is not
    on `main`, runs the CI job on Python 3.11, and waits at the environment for the owner, whose
    approval publishes.

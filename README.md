@@ -93,7 +93,7 @@ Everything is in `ltr8.uuid`. A UUID is a `uuid.UUID`.
 | The time, in whole milliseconds from 1970          | `uuid_unix_millis(value)`, an `int` or `None`                  |
 | The time, exactly, in nanoseconds from 1970        | `uuid_unix_nanos(value)`, an `int` or `None`                   |
 | The all-zero and the all-one UUIDs                 | `NIL`, `MAX`                                                   |
-| A refusal of a text, and of a UUID                 | `UuidSyntaxError`: `reason`, `index`; `UuidConstraintError`: `constraint`; each a `UuidError` |
+| A refusal of a text, and of a UUID                 | `UuidSyntaxError`: `reason`, `index`; `UuidConstraintError`: `constraint`; each a `UuidParserError` |
 | The types of those names, to annotate with         | `Reason`, `Constraint`, `Variant`                              |
 
 What the standard library answers rightly, and this library adds nothing to:

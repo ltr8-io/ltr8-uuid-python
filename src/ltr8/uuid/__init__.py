@@ -8,9 +8,9 @@ variant of a UUID and the time of versions 1, 6 and 7 are answered here, for the
 library's ``variant`` answers strings of its own, and its ``time`` is a number in every variant and
 version. Its ``version`` is right, and is its own.
 
-A refusal is a ``UuidError``, which is a ``ValueError``: a ``UuidSyntaxError`` with a reason and an
-index, or a ``UuidConstraintError`` that names the option broken. Beside each read is one whose
-name begins ``try_``, which answers None in place of a refusal, and ``is_valid_uuid``.
+A refusal is a ``UuidParserError``, which is a ``ValueError``: a ``UuidSyntaxError`` with a reason
+and an index, or a ``UuidConstraintError`` that names the option broken. Beside each read is one
+whose name begins ``try_``, which answers None in place of a refusal, and ``is_valid_uuid``.
 
 ``UuidParser`` admits only the UUIDs of the variants and versions it is given.
 
@@ -21,7 +21,14 @@ octets.
 """
 
 from ._constants import MAX, NIL
-from ._errors import Constraint, Reason, UuidConstraintError, UuidError, UuidSyntaxError, Variant
+from ._errors import (
+    Constraint,
+    Reason,
+    UuidConstraintError,
+    UuidParserError,
+    UuidSyntaxError,
+    Variant,
+)
 from ._inspect import uuid_timestamp_field, uuid_unix_millis, uuid_unix_nanos, uuid_variant
 from ._parser import UuidParser, is_valid_uuid, parse_uuid, try_parse_uuid
 
@@ -31,8 +38,8 @@ __all__ = [
     "Constraint",
     "Reason",
     "UuidConstraintError",
-    "UuidError",
     "UuidParser",
+    "UuidParserError",
     "UuidSyntaxError",
     "Variant",
     "is_valid_uuid",
@@ -45,7 +52,7 @@ __all__ = [
 ]
 
 # Shown, and pickled, by the name a caller imports it by.
-for _public in (UuidConstraintError, UuidError, UuidParser, UuidSyntaxError):
+for _public in (UuidConstraintError, UuidParserError, UuidParser, UuidSyntaxError):
     _public.__module__ = __name__
 for _function in (
     is_valid_uuid,

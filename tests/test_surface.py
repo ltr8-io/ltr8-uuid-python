@@ -34,8 +34,8 @@ def test_publishes_these_names() -> None:
         "Constraint",
         "Reason",
         "UuidConstraintError",
-        "UuidError",
         "UuidParser",
+        "UuidParserError",
         "UuidSyntaxError",
         "Variant",
         *FUNCTIONS,
@@ -53,7 +53,7 @@ def test_publishes_these_members() -> None:
     assert inspect.get_annotations(library.UuidConstraintError) == {
         "constraint": library.Constraint,
     }
-    assert _public(library.UuidError) == ["add_note", "args", "with_traceback"]
+    assert _public(library.UuidParserError) == ["add_note", "args", "with_traceback"]
 
 
 def test_every_read_takes_a_text_and_its_range() -> None:

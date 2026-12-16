@@ -6,7 +6,7 @@ from functools import partial
 from typing import Any, final, get_args
 from uuid import UUID
 
-from ._errors import UuidConstraintError, UuidError, Variant
+from ._errors import UuidConstraintError, UuidParserError, Variant
 from ._inspect import uuid_variant
 from ._read import read
 
@@ -38,7 +38,7 @@ def try_parse_uuid(text: str, /, pos: int = 0, endpos: int = sys.maxsize) -> UUI
     """As ``parse_uuid``, with None in place of its refusal. A wrong type still raises."""
     try:
         return read(text, pos, endpos)
-    except UuidError:
+    except UuidParserError:
         return None
 
 
@@ -156,7 +156,7 @@ class UuidParser:
         """As ``parse``, with None in place of either refusal. A wrong type still raises."""
         try:
             return self.parse(text, pos, endpos)
-        except UuidError:
+        except UuidParserError:
             return None
 
     def is_valid(self, text: str, /, pos: int = 0, endpos: int = sys.maxsize) -> bool:

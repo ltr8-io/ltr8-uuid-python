@@ -31,7 +31,7 @@ classifiers = [
 dependencies = []
 
 [project.urls]
-Homepage = "https://github.com/ltr8-io/ltr8-uuid-python#readme"
+Homepage = "https://ltr8.io/uuid/python/"
 Author = "https://litterat.io/"
 Repository = "https://github.com/ltr8-io/ltr8-uuid-python"
 Issues = "https://github.com/ltr8-io/ltr8-uuid/issues"

@@ -5,9 +5,9 @@ port; its patch is this port's own.
 
 ## Unreleased
 
-- Changed: the base of every refusal is `UuidParserError`, a `ValueError`, named after the parser that
-  raises it, and no longer `UuidError`. It is a `UuidSyntaxError` or a `UuidConstraintError`, and no
-  other, so a later version may add a kind, and a caller keeps a default arm
+- Changed: the base of every refusal is `UuidParserError`, a `ValueError`, named after the parser
+  that raises it, and no longer `UuidError`. It is a `UuidSyntaxError` or a `UuidConstraintError`,
+  and no other, so a later version may add a kind, and a caller keeps a default arm
   ([ltr8-io/ltr8-uuid#45](https://github.com/ltr8-io/ltr8-uuid/issues/45)).
 - Changed: the conformance suite is pinned to the hub commit `6927b64`.
 - Changed: a refusal holds nothing of the input

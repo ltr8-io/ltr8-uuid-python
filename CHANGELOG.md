@@ -3,7 +3,7 @@
 What each version of `ltr8-uuid` changed. Its `MAJOR.MINOR` is the project's, the same in every
 port; its patch is this port's own.
 
-## Unreleased
+## 1.0.0 - 2026-12-17
 
 The first release. It reads the text of a UUID strictly, RFC 9562's one form, and says what its
 bits mean. It makes no UUID
@@ -15,9 +15,9 @@ bits mean. It makes no UUID
   UUID's.
 - `UuidParser` admits the UUIDs of some variants and versions alone, and refuses the rest with a
   `UuidConstraintError` that names the option.
-- `uuid_variant` answers the variant, and `uuid_timestamp_field`, `uuid_unix_millis` and
-  `uuid_unix_nanos` the time that a version 1, 6 or 7 carries. `NIL` and `MAX` are the two UUIDs
-  the RFC sets aside.
+- The inspections: `uuid_variant` answers the variant, and `uuid_timestamp_field`,
+  `uuid_unix_millis` and `uuid_unix_nanos` the time that a version 1, 6 or 7 carries. `NIL` and
+  `MAX` are the two UUIDs the RFC sets aside.
 - Every refusal is a `UuidParserError`, a `ValueError`: a `UuidSyntaxError`, whose `reason`,
   `LENGTH`, `SEPARATOR` or `DIGIT`, and `index` are the same in every port of the project, or a
   `UuidConstraintError`, and no other. A later version may add a kind, so a caller keeps a default

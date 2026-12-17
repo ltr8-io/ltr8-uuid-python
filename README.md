@@ -22,7 +22,11 @@ the project's conformance suite.
 - No dependencies: the library imports nothing outside the standard library.
 - Typed: the package carries `py.typed`, and its own types pass `mypy --strict`.
 
-Nothing is released yet, so there is no package to install.
+The package is `ltr8-uuid` and the module is `ltr8.uuid`:
+
+```
+pip install ltr8-uuid
+```
 
 ## A first look
 
@@ -232,4 +236,4 @@ it.
 
 Copyright (c) 2026, [Litterat Pty Ltd](https://litterat.io).
 
-Apache License 2.0; see [LICENSE](LICENSE).
+Apache License 2.0; see [LICENSE](https://github.com/ltr8-io/ltr8-uuid-python/blob/main/LICENSE).

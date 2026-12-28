@@ -3,22 +3,23 @@
 import sys
 from collections.abc import Callable, Iterable
 from functools import partial
-from typing import Any, ClassVar, Protocol, TypeVar, final, get_args
+from typing import Any, ClassVar, Protocol, TypeVar, cast, final, get_args
 from uuid import UUID
 
 from ._errors import Constraint, Reason, UuidConstraintError, UuidSyntaxError, Variant
-from ._inspect import variant_of
+from ._inspect import OUT_OF_RANGE, value_bits, variant_of
 from ._read import (
     LENGTH,
     Octets,
     SyntaxFault,
     bits,
     byte_view,
-    check_octets,
     clamp,
     fault,
+    is_str,
     octet_bits,
     octet_fault,
+    octets_of,
 )
 
 T = TypeVar("T")
@@ -29,15 +30,12 @@ _VARIANTS: tuple[Variant, ...] = get_args(Variant)
 _OWN: dict[str, Variant] = {name: name for name in _VARIANTS}
 _VERSIONS = range(16)
 _HALF = 1 << 64
-# The slot of the host's value, read by its own descriptor: a subclass of ``uuid.UUID`` may
-# override ``int`` as a property, and its ``__str__``, and neither is called.
-_BITS = UUID.__dict__["int"]
 
 
 def _listed(name: str, given: object) -> list[object]:
-    if isinstance(given, str | bytes) or not isinstance(given, Iterable):
+    if issubclass(type(given), str | bytes) or not issubclass(type(given), Iterable):
         raise TypeError(f"{name} must be a list of values, not {type(given).__name__}")
-    listed = list(given)
+    listed = list(cast(Iterable[object], given))
     if not listed:
         raise ValueError(f"{name} is empty, and would admit no UUID")
     return listed
@@ -48,11 +46,11 @@ def _variants(given: object) -> frozenset[Variant] | None:
         return None
     held = set()
     for name in _listed("variants", given):
-        if not isinstance(name, str):
+        if not issubclass(type(name), str):
             raise TypeError(f"a variant must be a str, not {type(name).__name__}")
         # A plain ``str``, made before it is compared: a subclass's ``__eq__`` and ``__hash__`` are
         # its own, and are never called.
-        plain = str.__str__(name)
+        plain = str.__str__(cast(str, name))
         if plain not in _OWN:
             # What is wrong is not quoted, since it may be of any length.
             raise ValueError(f"a variant is one of {', '.join(_VARIANTS)}")
@@ -66,10 +64,10 @@ def _versions(given: object) -> frozenset[int] | None:
     held = set()
     for number in _listed("versions", given):
         # A bool is an int in Python, and no version.
-        if not isinstance(number, int) or isinstance(number, bool):
+        if not issubclass(type(number), int) or issubclass(type(number), bool):
             raise TypeError(f"a version must be an int, not {type(number).__name__}")
         # A plain ``int``, made before it is compared, as a variant is made a plain ``str``.
-        plain = int.__index__(number)
+        plain = int.__index__(cast(int, number))
         if plain not in _VERSIONS:
             raise ValueError("a version is from 0 to 15")
         held.add(plain)
@@ -84,9 +82,9 @@ def _refusal(name: str, given: object, methods: tuple[str, ...]) -> None:
 
 def _half(name: str, given: object) -> int | None:
     """A half as a plain ``int``, or None where it is outside 0 to 2**64 - 1."""
-    if not isinstance(given, int) or isinstance(given, bool):
+    if not issubclass(type(given), int) or issubclass(type(given), bool):
         raise TypeError(f"{name} must be an int, not {type(given).__name__}")
-    plain = int.__index__(given)
+    plain = int.__index__(cast(int, given))
     return plain if 0 <= plain < _HALF else None
 
 
@@ -94,13 +92,6 @@ def _halves(most: object, least: object) -> int | None:
     """The 128 bits of two halves, or None where either is outside its range."""
     high, low = _half("most", most), _half("least", least)
     return None if high is None or low is None else (high << 64) | low
-
-
-def _value_bits(value: object) -> int:
-    if not isinstance(value, UUID):
-        raise TypeError(f"the value must be a uuid.UUID, not {type(value).__name__}")
-    number: int = _BITS.__get__(value, UUID)
-    return number
 
 
 def _spelt(number: int) -> str:
@@ -379,13 +370,22 @@ class UuidFormat:
         Raises:
             Exception: what the format's ``write_refusal`` answers, by default a
                 ``UuidConstraintError``, where an option refuses the UUID.
-            TypeError: if ``value`` is no ``uuid.UUID``.
+            TypeError: if ``value`` is no ``uuid.UUID``, or its bits are no ``int``.
+            ValueError: if the bits it holds are outside 0 to 2**128 - 1, as no UUID made by its
+                constructor holds.
         """
-        return self._write(_value_bits(value))
+        number = value_bits(value)
+        if number is None:
+            raise ValueError(OUT_OF_RANGE)
+        return self._write(number)
 
     def is_writable(self, value: UUID, /) -> bool:
-        """Whether ``write`` writes the UUID, and does not refuse it. A wrong type raises."""
-        return self._broken(_value_bits(value)) is None
+        """
+        Whether ``write`` writes the UUID, and does not refuse it: False where its bits are out of
+        range. A wrong type raises.
+        """
+        number = value_bits(value)
+        return number is not None and self._broken(number) is None
 
     def write_value(self, most: int, least: int, /) -> str:
         """
@@ -421,7 +421,7 @@ class UuidFormat:
                 ``constraint``, handed the text, the constraint, the variant and the version bits.
             TypeError: if the text is no ``str``.
         """
-        if not isinstance(text, str):
+        if not is_str(text):
             raise TypeError(f"the text must be a str, not {type(text).__name__}")
         size = str.__len__(text)
         number = bits(text, 0, size)
@@ -437,7 +437,7 @@ class UuidFormat:
 
     def is_writable_str(self, text: str, /) -> bool:
         """Whether ``write_str`` writes the text: what ``is_valid`` answers of a ``str``."""
-        if not isinstance(text, str):
+        if not is_str(text):
             raise TypeError(f"the text must be a str, not {type(text).__name__}")
         return self.is_valid(text)
 
@@ -498,7 +498,7 @@ class UuidFormat:
         return (self._variants, self._versions, self._read_refusal, self._write_refusal)
 
     def __eq__(self, other: object) -> bool:
-        if not isinstance(other, UuidFormat):
+        if type(other) is not UuidFormat:
             return NotImplemented
         return self._key() == other._key()
 
@@ -521,11 +521,10 @@ class UuidFormat:
 
 def _judged(text: str | Octets, pos: int, endpos: int) -> tuple[int | None, int, int]:
     """The range of the text, and its 128 bits, or None where it is not of the form."""
-    if isinstance(text, str):
+    if is_str(text):
         start, end = clamp(str.__len__(text), pos, endpos)
         return bits(text, start, end), start, end
-    check_octets(text)
-    view = byte_view(text)
+    view = byte_view(octets_of(text))
     try:
         start, end = clamp(view.nbytes, pos, endpos)
         number = octet_bits(view, start, end)
@@ -536,9 +535,9 @@ def _judged(text: str | Octets, pos: int, endpos: int) -> tuple[int | None, int,
 
 def _fault(text: str | Octets, start: int, end: int) -> SyntaxFault:
     """Why the range, already judged to be no UUID's form, is not: for a refusal alone."""
-    if isinstance(text, str):
+    if is_str(text):
         return fault(text, start, end)
-    view = byte_view(text)
+    view = byte_view(octets_of(text))
     try:
         return octet_fault(view, start, end)
     finally:
@@ -546,9 +545,9 @@ def _fault(text: str | Octets, start: int, end: int) -> SyntaxFault:
 
 
 def _as_given(text: str | Octets, start: int, end: int) -> str:
-    if isinstance(text, str):
+    if is_str(text):
         return _part(text, start, end)
-    view = byte_view(text)
+    view = byte_view(octets_of(text))
     try:
         # Judged as the form already: 36 octets of ASCII.
         return str(view[start:end], "ascii")
@@ -564,7 +563,7 @@ def _made(value: Callable[[int, int], T], number: int) -> T:
 
 
 def _length(found: object, start: int, end: int) -> str:
-    unit = "characters" if isinstance(found, str) else "octets"
+    unit = "characters" if issubclass(type(found), str) else "octets"
     size = end - start
     if size < LENGTH:
         return f"the text has {size} {unit}, and ends at index {end}, before the 36 of a UUID"

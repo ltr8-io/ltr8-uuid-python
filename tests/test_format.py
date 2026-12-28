@@ -24,6 +24,9 @@ from ltr8.uuid import (
     UuidParserError,
     UuidSyntaxError,
     Variant,
+    uuid_timestamp_field,
+    uuid_unix_millis,
+    uuid_unix_nanos,
     uuid_variant,
 )
 from tests import STANDARD
@@ -484,6 +487,108 @@ def test_a_uuid_is_written_by_the_bits_it_holds_and_not_its_subclasss_methods() 
     with pytest.raises(UuidConstraintError) as caught:
         UuidFormat(variants=["NCS_COMPATIBLE"]).write(lies)
     assert caught.value.constraint == "VARIANTS"
+    # The functions of the value read the same bits, and not the subclass's ``int``.
+    assert uuid_variant(lies) == "IETF"
+    assert uuid_timestamp_field(lies) == 138648505420000000
+    assert uuid_unix_nanos(lies) == 1645557742000000000
+    assert uuid_unix_millis(lies) == 1645557742000
+
+
+# Every method of an ``int`` that a shift, a mask, a format, a comparison or a conversion could
+# call, each of which raises.
+_INT_METHODS = [
+    "__format__", "__rshift__", "__rrshift__", "__lshift__", "__rlshift__", "__and__", "__rand__",
+    "__or__", "__ror__", "__xor__", "__rxor__", "__invert__", "__neg__", "__pos__", "__abs__",
+    "__add__", "__radd__", "__sub__", "__rsub__", "__mul__", "__rmul__", "__floordiv__",
+    "__rfloordiv__", "__mod__", "__rmod__", "__divmod__", "__pow__", "__truediv__", "__eq__",
+    "__ne__", "__lt__", "__le__", "__gt__", "__ge__", "__hash__", "__bool__", "__index__",
+    "__int__", "__float__", "__str__", "__repr__", "__round__", "__trunc__", "__floor__",
+    "__ceil__", "to_bytes", "bit_length", "bit_count", "conjugate", "as_integer_ratio",
+]  # fmt: skip
+_LoudInt: Any = type("_LoudInt", (int,), {name: _raises(name) for name in _INT_METHODS})
+
+
+class _HonestCompare(int):
+    """An ``int`` that the host's constructor can judge, and whose bits lie to every other use."""
+
+    def __format__(self, spec: str) -> str:
+        return "f" * 32
+
+    def __rshift__(self, other: object) -> int:
+        return 0x8 << 60 >> 60 if other == 60 else 0
+
+    def __and__(self, other: object) -> int:
+        return 0xF
+
+    def __index__(self) -> int:
+        return 0
+
+    def __int__(self) -> int:
+        return 0
+
+
+def _slotted(held: object) -> UUID:
+    # A UUID whose slot holds ``held`` as it is: the constructor would compare it first.
+    made = object.__new__(UUID)
+    object.__setattr__(made, "int", held)
+    object.__setattr__(made, "is_safe", SafeUUID.unknown)
+    return made
+
+
+def _of_the_value(value: UUID) -> list[object]:
+    return [
+        STANDARD.write(value),
+        STANDARD.is_writable(value),
+        UuidFormat(variants=["IETF"]).is_writable(value),
+        UuidFormat(versions=[7]).is_writable(value),
+        uuid_variant(value),
+        uuid_timestamp_field(value),
+        uuid_unix_nanos(value),
+        uuid_unix_millis(value),
+    ]
+
+
+def test_the_bits_a_uuid_keeps_are_made_a_plain_int_before_they_are_used() -> None:
+    # ``uuid.UUID(int=x)`` keeps the caller's ``x`` itself in its slot.
+    plain = UUID(V7)
+    honest = UUID(int=_HonestCompare(plain.int))
+    assert type(UUID.__dict__["int"].__get__(honest, UUID)) is _HonestCompare
+    assert _of_the_value(honest) == _of_the_value(plain)
+    assert STANDARD.write(honest) == V7
+    loud = _slotted(_LoudInt(plain.int))
+    assert _of_the_value(loud) == _of_the_value(plain)
+    for text in (V1, NCS, FUTURE, MICROSOFT):
+        assert _of_the_value(_slotted(_LoudInt(UUID(text).int))) == _of_the_value(UUID(text))
+    with pytest.raises(UuidConstraintError) as caught:
+        UuidFormat(variants=["IETF"]).write(_slotted(_LoudInt(0)))
+    assert caught.value.constraint == "VARIANTS"
+
+
+@pytest.mark.parametrize("held", [1 << 128, -1, -(1 << 200), 1 << 1000])
+def test_bits_outside_128_are_refused_as_a_half_out_of_range_is(held: int) -> None:
+    value = _slotted(held)
+    for fmt in (STANDARD, UuidFormat(variants=["IETF"]), UuidFormat(versions=[0])):
+        with pytest.raises(
+            ValueError, match=r"^the bits of a UUID are from 0 to 2\*\*128 - 1$"
+        ) as e:
+            fmt.write(value)
+        assert not isinstance(e.value, UuidParserError)
+        with _no_exception_raised():
+            assert fmt.is_writable(value) is False
+    for function in (uuid_variant, uuid_timestamp_field, uuid_unix_nanos, uuid_unix_millis):
+        with pytest.raises(ValueError, match=r"^the bits of a UUID are from 0 to 2\*\*128 - 1$"):
+            function(value)
+    # The ends of the range are written.
+    assert STANDARD.write(_slotted(_LoudInt((1 << 128) - 1))) == FUTURE
+    assert STANDARD.write(_slotted(_LoudInt(0))) == NCS
+
+
+@pytest.mark.parametrize("held", ["017f22e279b07cc398c4dc0c0c07398f", 1.0, None, b"\x00" * 16])
+def test_bits_that_are_no_int_are_a_type_error(held: object) -> None:
+    value = _slotted(held)
+    for call in (STANDARD.write, STANDARD.is_writable, uuid_variant, uuid_unix_millis):
+        with pytest.raises(TypeError, match=r"^the bits of a UUID must be an int, not "):
+            call(value)
 
 
 class _LyingInt(int):

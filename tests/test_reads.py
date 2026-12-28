@@ -237,6 +237,39 @@ def test_every_octet_beyond_ascii_is_neither_a_digit_nor_a_hyphen() -> None:
     assert hyphens == [0x2D]
 
 
+@pytest.mark.parametrize("place", [8, 13, 18, 23])
+@pytest.mark.parametrize("octet", [0xAD, 0xAF, 0xED, 0x80, 0xFF])
+def test_a_hyphen_with_its_high_bit_set_is_no_hyphen(place: int, octet: int) -> None:
+    # 0xAD is 0x2D, a hyphen, with its high bit set: an octet judged by its low seven bits would be
+    # taken for one.
+    for whole in (VALID.encode(), VALID.encode()[: place + 3]):
+        octets = whole[:place] + bytes([octet]) + whole[place + 1 :]
+        for given in (octets, bytearray(octets), memoryview(octets)):
+            with pytest.raises(UuidSyntaxError) as caught:
+                STANDARD.read(given)
+            assert (caught.value.reason, caught.value.index) == ("SEPARATOR", place)
+            assert STANDARD.try_read(given) is None
+            assert not STANDARD.is_valid(given)
+
+
+_DIGIT_PLACES = [place for place in range(36) if place not in {8, 13, 18, 23}]
+
+
+@pytest.mark.parametrize("octet", [*range(0xB0, 0xBA), *range(0xC1, 0xC7), *range(0xE1, 0xE7)])
+def test_a_digit_with_its_high_bit_set_is_no_digit(
+    octet: int,
+) -> None:
+    # 0xB0 to 0xB9 are the digits 0 to 9 with the high bit set, and 0xC1 to 0xC6 and 0xE1 to 0xE6
+    # the letters A to F and a to f.
+    for place in _DIGIT_PLACES:
+        for whole in (VALID.encode(), VALID.encode()[: place + 1]):
+            octets = whole[:place] + bytes([octet]) + whole[place + 1 :]
+            with pytest.raises(UuidSyntaxError) as caught:
+                STANDARD.read(bytearray(octets))
+            assert (caught.value.reason, caught.value.index) == ("DIGIT", place)
+            assert STANDARD.try_read(octets) is None
+
+
 def test_a_str_that_is_a_subclass_is_read_as_the_str_it_is() -> None:
     class Text(str):
         __slots__ = ()

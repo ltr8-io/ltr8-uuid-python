@@ -50,10 +50,13 @@ __all__ = [
     "uuid_variant",
 ]
 
-# Shown, and pickled, by the name a caller imports it by.
+# Shown, and pickled, by the name a caller imports it by: the nested protocols among them, which
+# ``ltr8.uuid`` and their ``__qualname__`` find.
 for _public in (
     UuidConstraintError,
     UuidFormat,
+    UuidFormat.ReadRefusal,
+    UuidFormat.WriteRefusal,
     UuidParserError,
     UuidSyntaxError,
     uuid_timestamp_field,

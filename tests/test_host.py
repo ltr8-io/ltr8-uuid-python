@@ -11,7 +11,8 @@ from uuid import UUID
 
 import pytest
 
-from ltr8.uuid import UuidSyntaxError, is_valid_uuid, parse_uuid
+from ltr8.uuid import UuidSyntaxError
+from tests import STANDARD
 
 ZERO = "00000000-0000-0000-0000-000000000000"
 TEXTS_THE_HOST_TAKES = [
@@ -34,9 +35,9 @@ def _random(count: int) -> list[UUID]:
 def test_the_host_reads_what_the_rfc_refuses_and_the_library_does_not(text: str) -> None:
     # This is why the library reads by itself.
     assert isinstance(UUID(text), UUID)
-    assert not is_valid_uuid(text)
+    assert not STANDARD.is_valid(text)
     with pytest.raises(UuidSyntaxError):
-        parse_uuid(text)
+        STANDARD.read(text)
 
 
 def test_the_text_is_36_characters_in_lower_case() -> None:
@@ -53,8 +54,8 @@ def test_the_text_is_36_characters_in_lower_case() -> None:
         )
         assert text == text.lower()
         assert len(text) == 36
-        assert parse_uuid(text) == value
-        assert parse_uuid(text.upper()) == value
+        assert STANDARD.read(text) == value
+        assert STANDARD.read(text.upper()) == value
 
 
 def test_the_order_is_that_of_the_octets_as_unsigned_numbers() -> None:
@@ -81,9 +82,9 @@ def test_the_order_is_that_of_the_octets_as_unsigned_numbers() -> None:
 
 def test_equality_and_hash_are_by_value_and_a_uuid_is_immutable() -> None:
     value = UUID("c232ab00-9414-11ec-b3c8-9f6bdeced846")
-    assert value == parse_uuid(str(value).upper())
-    assert hash(value) == hash(parse_uuid(str(value)))
-    assert {value: 1}[parse_uuid(str(value))] == 1
+    assert value == STANDARD.read(str(value).upper())
+    assert hash(value) == hash(STANDARD.read(str(value)))
+    assert {value: 1}[STANDARD.read(str(value))] == 1
     assert value != UUID(int=value.int + 1)
     with pytest.raises(TypeError, match="immutable"):
         value.int = 0  # type: ignore[misc]

@@ -14,13 +14,12 @@ from uuid import UUID
 
 from ltr8.uuid import (
     UuidSyntaxError,
-    parse_uuid,
-    try_parse_uuid,
     uuid_timestamp_field,
     uuid_unix_millis,
     uuid_unix_nanos,
     uuid_variant,
 )
+from tests import STANDARD
 
 TEMPLATE = "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
 # What a text is made of: the digits, in both cases, the hyphen, and what nearly is one.
@@ -65,7 +64,7 @@ def second_reading(text: str) -> tuple[object, ...]:
 
 def library_reading(text: str) -> tuple[object, ...]:
     try:
-        return ("read", parse_uuid(text).bytes.hex())
+        return ("read", STANDARD.read(text).bytes.hex())
     except UuidSyntaxError as error:
         return ("refused", error.reason, error.index)
 
@@ -108,7 +107,7 @@ def test_reads_random_texts_as_a_second_reading_does() -> None:
     assert reasons == {"DIGIT", "SEPARATOR", "LENGTH"}
     for text in texts:
         assert library_reading(text) == second_reading(text), repr(text)
-        assert (try_parse_uuid(text) is None) == (second_reading(text)[0] == "refused")
+        assert (STANDARD.try_read(text) is None) == (second_reading(text)[0] == "refused")
 
 
 def test_reads_random_ranges_of_a_larger_text_as_the_text_alone() -> None:
@@ -127,7 +126,7 @@ def test_reads_random_ranges_of_a_larger_text_as_the_text_alone() -> None:
 
 def library_range(text: str, pos: int, endpos: int) -> tuple[object, ...]:
     try:
-        return ("read", parse_uuid(text, pos, endpos).bytes.hex())
+        return ("read", STANDARD.read(text, pos, endpos).bytes.hex())
     except UuidSyntaxError as error:
         return ("refused", error.reason, error.index)
 

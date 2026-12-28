@@ -11,20 +11,21 @@ Variant: TypeAlias = Literal["NCS_COMPATIBLE", "IETF", "MICROSOFT_COMPATIBLE", "
 
 class UuidParserError(ValueError):
     """
-    Raised by every read when it refuses. It is always a ``UuidSyntaxError`` or a
-    ``UuidConstraintError``.
+    What a ``UuidFormat`` raises by default when a read or a write refuses. It is always a
+    ``UuidSyntaxError`` or a ``UuidConstraintError``. Its name is the one 1.0.0 released, when a
+    parser raised it.
     """
 
 
 class UuidSyntaxError(UuidParserError):
     """
-    Raised when a text is no UUID.
+    Raised when a text read, or given to ``UuidFormat.write_str``, is no UUID.
 
     The error holds nothing of the text: ``str(error)``, the message, states the reason, the index
-    and the length in code points, and is safe to log whatever the text. It has no cause and no
-    context. A caller who shows its text quotes it itself. The
-    traceback of an error that was caught holds the text, as any exception's does:
-    ``error.with_traceback(None)`` lets go of it.
+    and, for ``'LENGTH'``, the length, in code points of a ``str`` and in octets of octets, and is
+    safe to log whatever the text. It has no cause and no context. A caller who shows its text
+    quotes it itself. The traceback of an error that was caught holds the text, as any exception's
+    does: ``error.with_traceback(None)`` lets go of it.
 
     Attributes:
         reason: Why the text was refused. The characters are judged first, from the first, and the
@@ -37,9 +38,9 @@ class UuidSyntaxError(UuidParserError):
             - ``'LENGTH'``: every character up to the 36th is as it should be, and the text has
               fewer than 36, or more.
         index: Where, as an index into the text passed, and not into the part that ``pos`` and
-            ``endpos`` gave. For ``'LENGTH'`` it is the end of a text that is too short, and the
-            place of the 37th character of one that is too long. Every character before it is
-            ASCII.
+            ``endpos`` gave: of code points of a ``str``, and of octets of octets. For ``'LENGTH'``
+            it is the end of a text that is too short, and the place of the 37th character of one
+            that is too long. Every character before it is ASCII.
     """
 
     reason: Reason
@@ -57,11 +58,12 @@ class UuidSyntaxError(UuidParserError):
 
 class UuidConstraintError(UuidParserError):
     """
-    Raised when a text is a UUID that the options of a ``UuidParser`` do not admit. It has no index.
+    Raised when a text is a UUID that the options of a ``UuidFormat`` do not admit, read or
+    written, or a UUID written is one they do not admit. It has no index.
 
-    The error holds nothing of the text or of the UUID read from it: ``str(error)`` names the option
-    that refused it, and is safe to log, and so is the error. A caller who wants the UUID reads the
-    text with ``parse_uuid``, which does not refuse it for its options.
+    The error holds nothing of the text or of the UUID: ``str(error)`` names the option that refused
+    it, and is safe to log, and so is the error. A caller who wants the UUID reads the text with
+    ``UuidFormat.STANDARD``, which refuses no UUID for an option.
 
     Attributes:
         constraint: The option that refused it. ``'VARIANTS'`` is judged first. ``'VERSIONS'``

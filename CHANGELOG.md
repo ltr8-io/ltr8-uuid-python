@@ -5,6 +5,73 @@ port; its patch is this port's own.
 
 ## Unreleased
 
+The parsers become one format, which reads a UUID and writes it under one set of options, as the
+Java port's `main` has it for ltr8-io/ltr8-io-standards#99. Against 1.0.0 it removes released
+names.
+
+What a caller of 1.0.0 loses:
+
+- Breaking: `parse_uuid`, `try_parse_uuid` and `is_valid_uuid` are removed, with no alias. A
+  caller calls `UuidFormat.STANDARD`'s `read`, `try_read` and `is_valid`.
+- Breaking: `UuidParser`, with its `parse`, `try_parse` and `is_valid`, is removed, with no alias. A
+  caller makes a `UuidFormat` with the same keywords `variants` and `versions`, and calls its
+  `read`, `try_read` and `is_valid`. Its `variants` and `versions` answer as a parser's did.
+- Breaking: the `args` of a `UuidConstraintError` change in their message.
+  `("the variant is not one the parser admits", "VARIANTS")` becomes
+  `("the variant is not one the format admits", "VARIANTS")`, and
+  `("the version is not one the parser admits", "VERSIONS")` becomes
+  `("the version is not one the format admits", "VERSIONS")`. A caller that compares `args` or the
+  message compares the new; one that reads `constraint` changes nothing.
+
+What it gains:
+
+- `UuidFormat`: one immutable object that reads a UUID and writes it, made by its constructor with
+  the keywords `variants`, `versions`, `read_refusal` and `write_refusal`. `UuidFormat.STANDARD` is
+  the format of no option. Its reads are `read`, `read_str`, the text as given, and `read_value`,
+  which hands the UUID's two halves, each an `int` from 0 to 2\*\*64 - 1, to a function of the
+  caller's and answers what it makes; each has a `try_` beside it, and `is_valid`. Its writes are
+  `write` of a `uuid.UUID`, `write_value` of the two halves and `write_str` of a text as given,
+  each answering a `str`, with `is_writable`, `is_writable_value` and `is_writable_str`, true
+  exactly where the write would write. A write gives RFC 9562's form in lower case and refuses a
+  UUID the options refuse, for the constraint its read would give.
+- A read takes octets as well as a `str`: the ASCII of a text in `bytes`, a `bytearray` or a
+  `memoryview` of bytes, read in place, its index counting octets. Each octet is judged alone, so
+  one beyond ASCII is never a digit nor a hyphen. The suite's 165 cases of `octets` are now run, and
+  the port declares no capability it lacks.
+- `UuidFormat.ReadRefusal` and `UuidFormat.WriteRefusal`, the methods a refusal of the caller's has,
+  `syntax` and `constraint`, which answer the exception a refused read or write raises, and never a
+  value. Each is handed what was read or written, the format that refused, and why: a read's the
+  very object it was given and the range read; a write's the caller's text, or the text the write
+  would have written. Each `constraint` is handed the variant and the four version bits found too.
+  `DEFAULT_READ_REFUSAL` and `DEFAULT_WRITE_REFUSAL` are the library's own, which hold nothing of
+  the input.
+- The type `Octets`.
+- `UuidFormat.ReadRefusal` and `UuidFormat.WriteRefusal` report `ltr8.uuid` as their module, as
+  every public class does, so that they are shown, pickled and found by the name a caller imports
+  them by.
+
+What changed:
+
+- A `bytes` or a `bytearray` given to a read is read, where every read of 1.0.0, `try_parse_uuid`
+  and `is_valid_uuid` among them, raised a `TypeError`. A `memoryview` is read too. Another type is
+  a `TypeError` still, with a message that names the octets a read takes.
+- The message of a `LENGTH` refusal of octets states their number in octets.
+- Fixed: the functions of the value, `uuid_variant`, `uuid_timestamp_field`, `uuid_unix_nanos` and
+  `uuid_unix_millis`, read the 128 bits a `uuid.UUID` holds, made a plain `int`. 1.0.0 read
+  `value.int`, so a subclass of `uuid.UUID` that overrides `int`, or a subclass of `int` given to
+  `uuid.UUID(int=...)`, which the host keeps as it is, changed their answers by its own methods. A
+  UUID whose bits were set outside 0 to 2\*\*128 - 1, past its constructor, is a `ValueError`.
+- A type is told by the object's own type, and not by its `__class__`: an object that claims to be
+  a `uuid.UUID`, a `str`, an `int` or octets and is not one is a `TypeError`, where 1.0.0 took it
+  for what it claims.
+- A variant given to the constructor is made a plain `str`, and a version a plain `int`, before it
+  is judged, so that no `__eq__` or `__hash__` of a subclass of the caller's is called; 1.0.0
+  called them when it judged the value.
+
+`UuidParserError`, `UuidSyntaxError` and `UuidConstraintError`, their reasons and constraints, the
+`args` of a `UuidSyntaxError`, `NIL`, `MAX`, and every answer of a read of a `str` but the message
+of a constraint are unchanged.
+
 ## 1.0.0 - 2026-12-17
 
 The first release. It reads the text of a UUID strictly, RFC 9562's one form, and says what its

@@ -1,8 +1,8 @@
 # ltr8-uuid
 
 `ltr8-uuid` reads the text of a UUID, [RFC 9562](https://www.rfc-editor.org/rfc/rfc9562)'s one form,
-strictly, and says what its bits mean: its variant, its version, and the time that a version 1, 6
-or 7 carries. It makes no UUID, of any version.
+strictly, writes it back, and says what its bits mean: its variant, its version, and the time that
+a version 1, 6 or 7 carries. It makes no UUID, of any version.
 
 A UUID is Python's own `uuid.UUID`. This library defines no type for one, and gives back the
 standard library's, so what you read goes anywhere that takes a `uuid.UUID`.
@@ -34,10 +34,11 @@ Import the names, as these examples do. `from ltr8 import uuid` binds the name `
 the standard library's module of that name.
 
 ```python
-from ltr8.uuid import parse_uuid, uuid_unix_millis, uuid_variant
+from ltr8.uuid import UuidFormat, uuid_unix_millis, uuid_variant
 
-value = parse_uuid("017f22e2-79b0-7cc3-98c4-dc0c0c07398f")
-str(value)  # '017f22e2-79b0-7cc3-98c4-dc0c0c07398f'
+STANDARD = UuidFormat.STANDARD
+value = STANDARD.read("017F22E2-79B0-7CC3-98C4-DC0C0C07398F")
+STANDARD.write(value)  # '017f22e2-79b0-7cc3-98c4-dc0c0c07398f'
 value.version  # 7
 uuid_variant(value)  # 'IETF'
 uuid_unix_millis(value)  # 1645557742000
@@ -49,7 +50,7 @@ A text that is refused raises a `ValueError` that says why and where:
 from ltr8.uuid import UuidSyntaxError
 
 try:
-    parse_uuid("{017f22e2-79b0-7cc3-98c4-dc0c0c07398f}")
+    STANDARD.read("{017f22e2-79b0-7cc3-98c4-dc0c0c07398f}")
 except UuidSyntaxError as error:
     error.reason  # 'DIGIT'
     error.index  # 0
@@ -60,58 +61,121 @@ Beside the read are one whose name begins `try_`, for a caller who wants no exce
 answers whether:
 
 ```python
-from ltr8.uuid import is_valid_uuid, try_parse_uuid
-
-try_parse_uuid("017f22e2-79b0")  # None
-try_parse_uuid("017f22e2-79b0-7cc3-98c4-dc0c0c07398f") == value  # True
-is_valid_uuid("urn:uuid:017f22e2-79b0-7cc3-98c4-dc0c0c07398f")  # False
+STANDARD.try_read("017f22e2-79b0")  # None
+STANDARD.try_read("017f22e2-79b0-7cc3-98c4-dc0c0c07398f") == value  # True
+STANDARD.is_valid("urn:uuid:017f22e2-79b0-7cc3-98c4-dc0c0c07398f")  # False
+STANDARD.read(b"017f22e2-79b0-7cc3-98c4-dc0c0c07398f") == value  # True
 ```
 
-A parser admits the UUIDs of some variants and versions, and refuses the rest, naming the option:
+A format of options admits the UUIDs of some variants and versions, reads and writes those alone,
+and refuses the rest, naming the option:
 
 ```python
-from ltr8.uuid import NIL, UuidConstraintError, UuidParser
+from ltr8.uuid import NIL, UuidConstraintError
 
-parser = UuidParser(variants=["IETF"], versions=[4, 7])
-parser.parse("017f22e2-79b0-7cc3-98c4-dc0c0c07398f") == value  # True
-parser.is_valid("c232ab00-9414-11ec-b3c8-9f6bdeced846")  # False
+fmt = UuidFormat(variants=["IETF"], versions=[4, 7])
+fmt.read("017f22e2-79b0-7cc3-98c4-dc0c0c07398f") == value  # True
+fmt.is_valid("c232ab00-9414-11ec-b3c8-9f6bdeced846")  # False
+fmt.is_writable(NIL)  # False
 
 try:
-    parser.parse(str(NIL))
+    fmt.write(NIL)
 except UuidConstraintError as error:
     error.constraint  # 'VARIANTS'
 ```
 
 ## The public surface
 
-Everything is in `ltr8.uuid`. A UUID is a `uuid.UUID`.
+Everything is in `ltr8.uuid`. A UUID is a `uuid.UUID`, and a text is a `str` or its octets,
+`Octets`: `bytes`, a `bytearray` or a `memoryview`.
 
 | Task                                               | Name                                                           |
 | -------------------------------------------------- | -------------------------------------------------------------- |
-| Read a UUID, and raise a refusal                   | `parse_uuid(text, /, pos=0, endpos=sys.maxsize)`               |
-| Read it, with `None` in place of a refusal         | `try_parse_uuid`                                               |
-| Whether a text is a UUID                           | `is_valid_uuid`                                                |
-| Admit some variants and versions                   | `UuidParser(variants=…, versions=…)`; `parse`, `try_parse`, `is_valid`, `variants`, `versions` |
+| The format of some variants and versions           | `UuidFormat(variants=…, versions=…, read_refusal=…, write_refusal=…)`; `variants`, `versions` |
+| The format of no option                            | `UuidFormat.STANDARD`, equal to `UuidFormat()`                 |
+| Read a UUID, and raise a refusal                   | `fmt.read(text, /, pos=0, endpos=sys.maxsize)`                 |
+| Read it, with `None` in place of a refusal         | `fmt.try_read`                                                 |
+| Read its two halves into a value of your own       | `fmt.read_value(text, value, /, pos=0, endpos=sys.maxsize)`, `fmt.try_read_value` |
+| Read the text as it was given, judged as a UUID    | `fmt.read_str`, `fmt.try_read_str`                             |
+| Whether a text is a UUID the format reads          | `fmt.is_valid`                                                 |
+| Write a UUID, in lower case                        | `fmt.write(value)`, a `str`                                    |
+| Write the UUID of two halves                       | `fmt.write_value(most, least)`, a `str`                        |
+| Write a text as it is given, where it is read      | `fmt.write_str(text)`                                          |
+| Whether a write would write                        | `fmt.is_writable(value)`, `fmt.is_writable_value(most, least)`, `fmt.is_writable_str(text)` |
+| A refusal of your own                              | `UuidFormat.ReadRefusal`, `UuidFormat.WriteRefusal`; the library's are `UuidFormat.DEFAULT_READ_REFUSAL` and `UuidFormat.DEFAULT_WRITE_REFUSAL` |
 | The variant                                        | `uuid_variant(value)`, a `Variant`                             |
 | The timestamp field as the RFC lays it out         | `uuid_timestamp_field(value)`, an `int` or `None`              |
 | The time, in whole milliseconds from 1970          | `uuid_unix_millis(value)`, an `int` or `None`                  |
 | The time, exactly, in nanoseconds from 1970        | `uuid_unix_nanos(value)`, an `int` or `None`                   |
 | The all-zero and the all-one UUIDs                 | `NIL`, `MAX`                                                   |
 | A refusal of a text, and of a UUID                 | `UuidSyntaxError`: `reason`, `index`; `UuidConstraintError`: `constraint`; each a `UuidParserError` |
-| The types of those names, to annotate with         | `Reason`, `Constraint`, `Variant`                              |
+| The types of those names, to annotate with         | `Reason`, `Constraint`, `Variant`, `Octets`                    |
 
 What the standard library answers rightly, and this library adds nothing to:
 
 | Task                                          | Name                                                       |
 | --------------------------------------------- | ---------------------------------------------------------- |
-| The text, in lower case                       | `str(value)`                                               |
+| The text, in lower case                       | `str(value)`, the same text `fmt.write` writes             |
 | The 16 octets, and a UUID from them           | `value.bytes`, `uuid.UUID(bytes=octets)`, which refuses 15 and 17 |
 | The version, 0 to 15, in the IETF variant     | `value.version`, `None` in any other variant               |
 | The order, by the octets as unsigned numbers  | `<` and `sorted`                                           |
 | Equality                                      | `==`, `hash`                                               |
 
-A parser is immutable, hashable and equal to another of the same options, and it pickles. Make one,
-keep it, and share it between threads. Every option is passed by keyword.
+A format is immutable, hashable and equal to another of the same options and refusals, and it
+pickles where its refusals do; the library's do. Make one, keep it, and share it between threads.
+Every option is passed by keyword, and a format made again from its `variants` and `versions` is
+equal to it.
+
+### The calls of 1.0.0, and those that take their place
+
+| 1.0.0                                      | Now                                                          |
+| ------------------------------------------ | ------------------------------------------------------------ |
+| `parse_uuid(text, pos, endpos)`            | `UuidFormat.STANDARD.read(text, pos, endpos)`                |
+| `try_parse_uuid`, `is_valid_uuid`          | `STANDARD.try_read`, `STANDARD.is_valid`                     |
+| `UuidParser(variants=..., versions=...)`   | `UuidFormat(variants=..., versions=...)`                     |
+| `parser.parse`, `try_parse`, `is_valid`    | `fmt.read`, `try_read`, `is_valid`                           |
+| `parser.variants`, `parser.versions`       | `fmt.variants`, `fmt.versions`, unchanged                    |
+| `str(value)`                               | unchanged; `fmt.write(value)` refuses what the options refuse |
+| a `bytes` or a `bytearray`, a `TypeError`  | read as the text's ASCII, an index counting octets           |
+| `UuidConstraintError.args`, `("the variant is not one the parser admits", "VARIANTS")` | `("the variant is not one the format admits", "VARIANTS")`, and so for `versions`; `constraint` unchanged |
+
+## A value of your own, and a refusal of your own
+
+A read hands the two halves of a UUID to a function of yours, `most` the first 8 octets and
+`least` the last 8, each an `int` from 0 to 2\*\*64 - 1, so that no `uuid.UUID` is made. It is
+called once, after the text is judged, and never for a text refused. `write_value` takes the same
+two halves back:
+
+```python
+text = "017f22e2-79b0-7cc3-98c4-dc0c0c07398f"
+pair = STANDARD.read_value(text, lambda most, least: (most, least))
+pair  # (107843272179743939, 11008165333499853199)
+STANDARD.write_value(*pair)  # '017f22e2-79b0-7cc3-98c4-dc0c0c07398f'
+```
+
+A format made with a `read_refusal` or a `write_refusal` of yours raises what its methods answer, in
+place of the library's errors. Each method answers an exception, and is called only where a read or
+a write refuses, never by a quiet read or a check. A read refusal's are handed the very text it was
+given, the range read and the format; a write refusal's the text it would have written, or the text
+given to `write_str`. Each `constraint` is handed the variant and the four version bits found as
+well, which the library's own refusal does not hold. Unlike the library's errors, yours may quote
+the text:
+
+```python
+class Quoting:
+    def syntax(self, text, pos, endpos, fmt, reason, index):
+        return ValueError(f"{text[pos:endpos]!r} is no UUID: {reason} at {index}")
+
+    def constraint(self, text, pos, endpos, fmt, constraint, variant, version):
+        return ValueError(f"{text[pos:endpos]!r} is of {variant}, version bits {version}")
+
+
+quoting = UuidFormat(versions=[4], read_refusal=Quoting())
+try:
+    quoting.read("c232ab00-9414-11ec-b3c8-9f6bdeced846")
+except ValueError as error:
+    str(error)  # "'c232ab00-9414-11ec-b3c8-9f6bdeced846' is of IETF, version bits 1"
+```
 
 ## Rules a newcomer meets
 
@@ -129,8 +193,21 @@ keep it, and share it between threads. Every option is passed by keyword.
   option in upper case: `VARIANTS` or `VERSIONS`. The reason, the index and the constraint are the
   same in every port, and a message is this port's own. A minor version may add a reason or a
   constraint; a caller that matches every one keeps a default arm.
-- **A text is a `str`**, and an index counts its code points. Bytes are a `TypeError`: decode them
-  first. A text that holds a lone surrogate is refused, as any other character that is no digit is.
+- **A text is a `str` or its octets**: `bytes`, a `bytearray` or a `memoryview` of bytes, read in
+  place as ASCII. An index counts the code points of a `str` and the octets of octets. Each octet is
+  judged alone, and one beyond ASCII is never a digit nor a hyphen, whether it begins a character of
+  UTF-8, continues one or does neither. A text that holds a lone surrogate is refused, as any other
+  character that is no digit is. Another type is a `TypeError`. A released `memoryview` is the
+  host's `ValueError`, from a quiet read and a check too: a caller's fault, as a wrong type is, and
+  no refusal.
+- **What a text is, is told by its own type**, and not by what its `__class__` claims. A subclass of
+  `str`, `bytes` or `bytearray` is read as the built-in it is, through `str`'s own methods or the
+  built-in's own buffer, and none of its methods is called: from Python 3.12 a class may give
+  `memoryview` a buffer of its own by `__buffer__`, and a read takes `bytes.__buffer__` or
+  `bytearray.__buffer__` in its place. The one exception is `__release_buffer__`, which the host
+  itself calls on a subclass from Python 3.12 when a read lets its octets go. It cannot change the
+  octets read, and what it raises the host passes to `sys.unraisablehook`, and the read answers as
+  it would.
 - **A read takes a part of a larger text**, by `pos` and `endpos`, as `re.Pattern.match` does, but
   that an index too large to hold is held to the text, where `re` raises an `OverflowError`. It
   copies none of the rest and looks at no more than 36 characters of it. The whole part has to be a
@@ -138,8 +215,9 @@ keep it, and share it between threads. Every option is passed by keyword.
 
   ```python
   document = "id=017f22e2-79b0-7cc3-98c4-dc0c0c07398f;"
-  parse_uuid(document, 3, 39) == value  # True
-  try_parse_uuid(document, 3)  # None
+  STANDARD.read(document, 3, 39) == value  # True
+  STANDARD.try_read(document, 3)  # None
+  STANDARD.read_str(document.encode(), 3, 39)  # '017f22e2-79b0-7cc3-98c4-dc0c0c07398f'
   ```
 
 - **A list of options admits what it holds.** `None` is an option that is not set, and admits every
@@ -149,12 +227,12 @@ keep it, and share it between threads. Every option is passed by keyword.
   `ValueError`, and a value of another type, a `bool` among them, is a `TypeError`:
 
   ```python
-  UuidParser(variants=["IETF", "IETF"]) == UuidParser(variants=["IETF"])  # True
-  UuidParser(versions=range(16)).versions == frozenset(range(16))  # True
+  UuidFormat(variants=["IETF", "IETF"]) == UuidFormat(variants=["IETF"])  # True
+  UuidFormat(versions=range(16)).versions == frozenset(range(16))  # True
   ```
 
 - **The version is answered in the IETF variant alone**, as it is, 0 to 15, also where the RFC gives
-  it no meaning. The Nil and the Max UUIDs have none. A parser's `versions` refuses a UUID of
+  it no meaning. The Nil and the Max UUIDs have none. A format's `versions` refuses a UUID of
   another variant, since it has no version.
 - **The time is answered for versions 1, 6 and 7 of the IETF variant**, and for no other version
   and no other variant. It is read as UTC. Version 7 is read to the millisecond, whatever the bits
@@ -166,7 +244,7 @@ keep it, and share it between threads. Every option is passed by keyword.
   ```python
   from ltr8.uuid import uuid_timestamp_field, uuid_unix_nanos
 
-  version_1 = parse_uuid("c232ab00-9414-11ec-b3c8-9f6bdeced846")
+  version_1 = STANDARD.read("c232ab00-9414-11ec-b3c8-9f6bdeced846")
   uuid_timestamp_field(version_1)  # 138648505420000000
   uuid_unix_nanos(version_1)  # 1645557742000000000
   uuid_unix_millis(NIL)  # None
@@ -177,23 +255,40 @@ keep it, and share it between threads. Every option is passed by keyword.
   port state.
 - **`uuid.UUID.time` is no answer for the time**: it is a number in every variant and version. Use
   `uuid_timestamp_field`.
-- **The text of a UUID is the standard library's**: `str(value)` is 36 characters, in lower case.
-  There is no other form written, and none read.
-- **A refusal holds nothing of the text.** Its message states the reason, the index and, for
-  `LENGTH`, the length in code points, and no character of the text or of the UUID: it is safe to
-  log, and so is the error. `UuidSyntaxError` has `reason` and `index`, and `UuidConstraintError`
-  has `constraint`; neither has a cause. A caller who shows its text quotes it itself. The
-  traceback of an error that was caught holds the text, as any exception's does: a caller who keeps
-  errors drops that with `error.with_traceback(None)`.
-- **An argument of the wrong type is a `TypeError`**, also from a read whose name begins `try_`.
+- **A write gives the one text of a UUID**, 36 characters in lower case, under every option, and
+  the same format reads it back to an equal UUID. It refuses a UUID its options refuse, naming the
+  option as a read of that text would, `variants` first, and writes nothing. Every 128 bits have a
+  text, so nothing else is refused. `write_str` answers a text as it is given, its digits in their
+  case, where `read_str` reads it, and refuses it as the read does. There is no other form written,
+  and none read. `str(value)` is the standard library's, the same text, and judged by no option.
+- **A refusal holds nothing of the text.** The library's message states the reason, the index and,
+  for `LENGTH`, the length, in code points of a `str` and octets of octets, and no character of the
+  text or of the UUID: it is safe to log, and so is the error. `UuidSyntaxError` has `reason` and
+  `index`, and `UuidConstraintError` has `constraint`; neither has a cause. A caller who shows its
+  text quotes it itself. The traceback of an error that was caught holds the text, as any
+  exception's does: a caller who keeps errors drops that with `error.with_traceback(None)`.
+- **An argument of the wrong type is a `TypeError`**, also from a read whose name begins `try_`
+  and from a check. A half of a UUID outside 0 to 2\*\*64 - 1 is a `ValueError` of `write_value`,
+  and `is_writable_value` answers `False` of it.
+- **A UUID is judged by the 128 bits it holds**, made a plain `int`. `uuid.UUID(int=x)` keeps the
+  caller's `x` itself, and a subclass of `uuid.UUID` may override `int`, `hex` or `__str__`: no
+  method of either is called by a write, a check or a function of the value. Bits set outside 0 to
+  2\*\*128 - 1, which only a caller past the constructor can set, are a `ValueError` of `write` and
+  of each function of the value, and `is_writable` answers `False` of them. Bits that are no `int`,
+  or none at all, as of a UUID made past its constructor with none set, are a `TypeError` of each.
 - **No option limits the length of a text.** The form bounds it at 36 characters, and a longer text
   is refused for `LENGTH` at index 36 without its 37th character being read.
 
 ## Conformance
 
-The library passes every case of the project's conformance suite that it asks, kept at the hub, at
-the commit its file `SUITE_PIN` names. It skips the 165 cases of the capability `octets`, which a
-port that reads no octets lacks, and runs the other 1,648. A `bytes` is a `TypeError` here.
+The library passes every case of the project's conformance suite, kept at the hub, at the commit
+its file `SUITE_PIN` names: 1,813 cases of 17 files. It runs all 1,813 and skips none: the 165 cases
+of `octets` and the 2 of a text that holds a lone surrogate, as a `str` can. Each case is asked of
+every read of the format made with its options, and of `STANDARD` where it has none: of a UUID, of
+the text as given and of a value made of its halves, raising and quiet, and the check; of a range
+of a larger text; and of the UTF-8 of each text a `str` holds, as a `bytearray`. Each text read is
+written back by every write and read again, each text is written as given, and the value of a text
+refused for an option is written again and refused for it.
 
 ## Building
 
@@ -228,9 +323,8 @@ in full.
 
 ## Origin
 
-This port was written from the hub's documents, its conformance suite and RFC 9562, and from no
-other port's code. Like every port of the project, it knows nothing of TSON and is useful without
-it.
+This port was written from the hub's documents, its conformance suite and RFC 9562. Like every
+port of the project, it knows nothing of TSON and is useful without it.
 
 ## Licence
 

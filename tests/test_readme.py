@@ -34,13 +34,17 @@ class _Stated(ast.NodeTransformer):
 
 
 def test_the_examples_answer_as_written() -> None:
+    ran: list[str] = []
+
     def check(value: object, stated: str) -> None:
         assert repr(value) == stated
+        ran.append(stated)
 
     # One after another, as a reader meets them, so a later one uses the names of an earlier.
     names: dict[str, Any] = {"check": check}
     blocks = _BLOCK.findall(README)
-    assert len(blocks) == README.count("```python") == 7
+    assert len(blocks) == README.count("```python") == 9
+    written = 0
     for indent, block in blocks:
         source = "".join(line.removeprefix(indent) for line in block.splitlines(keepends=True))
         transformer = _Stated(source.splitlines())
@@ -48,10 +52,15 @@ def test_the_examples_answer_as_written() -> None:
         exec(compile(tree, "README.md", "exec"), names)
         # A comment after anything but an expression would not be checked.
         assert transformer.count == len(re.findall(_STATED.pattern, source, re.MULTILINE))
+        written += transformer.count
+    # Every check written ran: one in an ``except`` that is never entered would not.
+    assert len(ran) == written == 26
 
 
 def test_names_every_public_name_and_the_conformance_counts() -> None:
     for name in library.__all__:
         assert f"`{name}" in README, name
-    assert "skips the 165 cases of the capability `octets`" in README
-    assert "runs the other 1,648" in README
+    for name in ("read", "try_read", "read_value", "read_str", "is_valid", "write", "write_value"):
+        assert f"`fmt.{name}" in README, name
+    assert "1,813 cases of 17 files. It runs all 1,813 and skips none" in README
+    assert "the 165 cases\nof `octets`" in README

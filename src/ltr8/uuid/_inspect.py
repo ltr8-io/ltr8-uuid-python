@@ -23,7 +23,12 @@ def uuid_variant(value: UUID, /) -> Variant:
     ``'MICROSOFT_COMPATIBLE'`` and ``'e'`` and ``'f'`` ``'RESERVED_FUTURE'``. The Nil UUID is of the
     first and the Max UUID of the last.
     """
-    digit = (_check(value).int >> 60) & 0xF
+    return variant_of(_check(value).int)
+
+
+def variant_of(number: int) -> Variant:
+    """The variant of the UUID of 128 bits, by the first digit of its fourth group."""
+    digit = (number >> 60) & 0xF
     if digit < 0x8:
         return "NCS_COMPATIBLE"
     if digit < 0xC:

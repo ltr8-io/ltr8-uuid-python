@@ -9,15 +9,8 @@ from typing import Any
 
 import pytest
 
-from ltr8.uuid import (
-    UuidConstraintError,
-    UuidParser,
-    UuidParserError,
-    UuidSyntaxError,
-    is_valid_uuid,
-    parse_uuid,
-    try_parse_uuid,
-)
+from ltr8.uuid import UuidConstraintError, UuidFormat, UuidParserError, UuidSyntaxError
+from tests import STANDARD
 
 VALID = "c232ab00-9414-11ec-b3c8-9f6bdeced846"
 
@@ -25,9 +18,9 @@ VALID = "c232ab00-9414-11ec-b3c8-9f6bdeced846"
 def _errors() -> list[UuidParserError]:
     errors: list[UuidParserError] = []
     reads: list[Callable[[], object]] = [
-        lambda: parse_uuid("1-2"),
-        lambda: parse_uuid(VALID[:7]),
-        lambda: UuidParser(variants=["RESERVED_FUTURE"]).parse(VALID),
+        lambda: STANDARD.read("1-2"),
+        lambda: STANDARD.read(VALID[:7]),
+        lambda: UuidFormat(variants=["RESERVED_FUTURE"]).read(VALID),
     ]
     for read in reads:
         try:
@@ -97,8 +90,8 @@ def _message(read: Callable[..., object], part: str, *, rest: str = _AFTER) -> t
 
 
 def test_every_message_is_as_stated_over_a_range() -> None:
-    parser = UuidParser()
-    for read in (parse_uuid, parser.parse):
+    fmt = UuidFormat()
+    for read in (STANDARD.read, fmt.read):
         assert _message(read, VALID[:12] + "\U0001f600" + VALID[13:]) == (
             "UuidSyntaxError",
             "no hexadecimal digit at index 15",
@@ -134,7 +127,7 @@ def test_every_message_is_as_stated_over_a_range() -> None:
         )
     # A control character, a lone surrogate and a newline are no more shown than any other.
     for character in ("\x00", "\n", "\ud800", "\U0001f600"):
-        assert _message(parse_uuid, character + "SECRETSECRET")[1] == (
+        assert _message(STANDARD.read, character + "SECRETSECRET")[1] == (
             f"no hexadecimal digit at index {_START}"
         )
 
@@ -148,12 +141,12 @@ def test_the_length_is_counted_in_code_points() -> None:
                 # Past the 36th the characters are not judged, so any of them is counted.
                 text = VALID + character * (count - 36) if count > 36 else VALID[:count]
             with pytest.raises(UuidSyntaxError) as caught:
-                parse_uuid(text)
+                STANDARD.read(text)
             assert caught.value.reason == "LENGTH"
             assert f"the text has {count} characters," in str(caught.value)
     # Two surrogates are two code points, as Python reads them.
     with pytest.raises(UuidSyntaxError) as caught:
-        parse_uuid(VALID + "\ud83d\ude00")
+        STANDARD.read(VALID + "\ud83d\ude00")
     assert "the text has 38 characters," in str(caught.value)
 
 
@@ -162,26 +155,26 @@ def test_a_message_of_a_constraint_is_as_stated_and_holds_nothing_of_the_uuid() 
         (
             {"variants": ["IETF"]},
             "00000000-0000-0000-0000-000000000000",
-            "the variant is not one the parser admits",
+            "the variant is not one the format admits",
             "VARIANTS",
         ),
         (
             {"variants": ["IETF"]},
             "00000000-0000-0000-e000-000000000000",
-            "the variant is not one the parser admits",
+            "the variant is not one the format admits",
             "VARIANTS",
         ),
-        ({"versions": [4]}, VALID, "the version is not one the parser admits", "VERSIONS"),
+        ({"versions": [4]}, VALID, "the version is not one the format admits", "VERSIONS"),
         (
             {"versions": [4]},
             "00000000-0000-0000-0000-000000000000",
-            "the version is not one the parser admits",
+            "the version is not one the format admits",
             "VERSIONS",
         ),
     ):
-        parser = UuidParser(**options)
+        fmt = UuidFormat(**options)
         with pytest.raises(UuidConstraintError) as caught:
-            parser.parse(_BEFORE + text + _AFTER, _START, _START + 36)
+            fmt.read(_BEFORE + text + _AFTER, _START, _START + 36)
         assert str(caught.value) == message
         assert caught.value.constraint == constraint
         # The error is its message and its constraint, and no more: not the UUID, in ``args``, in
@@ -206,7 +199,7 @@ def test_no_message_quotes_a_run_of_the_text() -> None:
         VALID + "0",
     ):
         with pytest.raises(UuidSyntaxError) as caught:
-            parse_uuid(text)
+            STANDARD.read(text)
         message = str(caught.value)
         assert "SECRET" not in message
         assert message.isascii()
@@ -216,11 +209,11 @@ def test_no_message_quotes_a_run_of_the_text() -> None:
 def test_keeps_nothing_of_the_text() -> None:
     document = "[" * 100_000
     with pytest.raises(UuidSyntaxError) as caught:
-        parse_uuid(document, 10, 20)
+        STANDARD.read(document, 10, 20)
     assert len(pickle.dumps(caught.value)) < 300
     assert vars(caught.value) == {"reason": "DIGIT", "index": 10}
     with pytest.raises(UuidConstraintError) as refused:
-        UuidParser(versions=[4]).parse(VALID)
+        UuidFormat(versions=[4]).read(VALID)
     assert vars(refused.value) == {"constraint": "VERSIONS"}
 
 
@@ -234,7 +227,7 @@ def test_holds_the_text_by_its_traceback_alone() -> None:
     def refusal() -> tuple[UuidParserError, weakref.ref[_Document]]:
         document = _Document("[" + VALID[:5] + "]")
         try:
-            parse_uuid(document, 1, 6)
+            STANDARD.read(document, 1, 6)
         except UuidParserError as error:
             return error, weakref.ref(document)
         raise AssertionError("the text was not refused")
@@ -295,31 +288,31 @@ def test_a_str_subclass_is_judged_by_the_characters_it_is_and_not_its_own(
     text: str, kind: str, place: int
 ) -> None:
     with pytest.raises(UuidSyntaxError) as caught:
-        parse_uuid(_Odd(text))
+        STANDARD.read(_Odd(text))
     assert str(caught.value) == f"{kind} at index {place}"
     # In a part of a larger text, whose index counts from the start of the text.
     with pytest.raises(UuidSyntaxError) as ranged:
-        parse_uuid(_Odd("[" + text + "]"), 1, 37)
+        STANDARD.read(_Odd("[" + text + "]"), 1, 37)
     assert str(ranged.value) == f"{kind} at index {place + 1}"
 
 
 @pytest.mark.parametrize("text", [VALID, VALID[:30], VALID + "0", VALID[:8] + "$" + VALID[9:], ""])
 def test_a_str_subclass_is_read_as_the_str_it_is_by_every_read(text: str) -> None:
     odd = _Odd(text)
-    parser = UuidParser()
+    fmt = UuidFormat()
     try:
-        expected: object = parse_uuid(text)
+        expected: object = STANDARD.read(text)
     except UuidSyntaxError as error:
         expected = (error.reason, error.index)
-    valid = expected == parse_uuid(VALID) if not isinstance(expected, tuple) else False
-    for read in (parse_uuid, parser.parse):
+    valid = expected == STANDARD.read(VALID) if not isinstance(expected, tuple) else False
+    for read in (STANDARD.read, fmt.read):
         try:
             answer: object = read(odd)
         except UuidSyntaxError as error:
             answer = (error.reason, error.index)
         assert answer == expected
-    assert is_valid_uuid(odd) is valid
-    assert parser.is_valid(odd) is valid
-    assert (try_parse_uuid(odd) is not None) is valid
-    assert (parser.try_parse(odd) is not None) is valid
-    assert is_valid_uuid(_Odd("[" + text + "]"), 1, 1 + len(text)) is valid
+    assert STANDARD.is_valid(odd) is valid
+    assert fmt.is_valid(odd) is valid
+    assert (STANDARD.try_read(odd) is not None) is valid
+    assert (fmt.try_read(odd) is not None) is valid
+    assert STANDARD.is_valid(_Odd("[" + text + "]"), 1, 1 + len(text)) is valid

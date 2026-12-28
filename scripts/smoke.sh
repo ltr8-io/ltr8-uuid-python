@@ -42,22 +42,26 @@ import sys
 import uuid
 
 import ltr8.uuid
-from ltr8.uuid import UuidParser, UuidSyntaxError, parse_uuid, uuid_unix_millis
+from ltr8.uuid import UuidFormat, UuidSyntaxError, uuid_unix_millis
 
 installed = pathlib.Path(ltr8.uuid.__file__).resolve()
 if not installed.is_relative_to(pathlib.Path(sys.prefix).resolve()):
     sys.exit(f"imported from {installed}, not from the environment")
 
 text = "017f22e2-79b0-7cc3-98c4-dc0c0c07398f"
-value = parse_uuid(text)
-if type(value) is not uuid.UUID or str(value) != text:
+value = UuidFormat.STANDARD.read(text.upper())
+if type(value) is not uuid.UUID or UuidFormat.STANDARD.write(value) != text:
     sys.exit("wrong value")
+if UuidFormat.STANDARD.read(text.encode()) != value:
+    sys.exit("octets read otherwise")
 if uuid_unix_millis(value) != 1645557742000:
     sys.exit("wrong time")
-if not UuidParser(versions=[7]).is_valid(text):
+if not UuidFormat(versions=[7]).is_valid(text):
     sys.exit("a version 7 was refused")
+if UuidFormat(versions=[4]).is_writable(value):
+    sys.exit("a version 7 was written by a format of version 4")
 try:
-    parse_uuid("{" + text + "}")
+    UuidFormat.STANDARD.read("{" + text + "}")
 except UuidSyntaxError as error:
     if (error.reason, error.index) != ("DIGIT", 0):
         sys.exit(f"refused for {error.reason} at {error.index}")

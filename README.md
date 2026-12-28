@@ -274,7 +274,8 @@ except ValueError as error:
   caller's `x` itself, and a subclass of `uuid.UUID` may override `int`, `hex` or `__str__`: no
   method of either is called by a write, a check or a function of the value. Bits set outside 0 to
   2\*\*128 - 1, which only a caller past the constructor can set, are a `ValueError` of `write` and
-  of each function of the value, and `is_writable` answers `False` of them.
+  of each function of the value, and `is_writable` answers `False` of them. Bits that are no `int`,
+  or none at all, as of a UUID made past its constructor with none set, are a `TypeError` of each.
 - **No option limits the length of a text.** The form bounds it at 36 characters, and a longer text
   is refused for `LENGTH` at index 36 without its 37th character being read.
 

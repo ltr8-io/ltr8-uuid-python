@@ -591,6 +591,28 @@ def test_bits_that_are_no_int_are_a_type_error(held: object) -> None:
             call(value)
 
 
+def test_a_uuid_that_holds_no_bits_is_a_type_error() -> None:
+    # Made past its constructor, with no slot set: the host's own read of it raises AttributeError.
+    value = object.__new__(UUID)
+    with pytest.raises(AttributeError):
+        UUID.__dict__["int"].__get__(value, UUID)
+    calls: list[Callable[[UUID], object]] = [
+        STANDARD.write,
+        STANDARD.is_writable,
+        UuidFormat(variants=["IETF"]).write,
+        UuidFormat(variants=["IETF"]).is_writable,
+        UuidFormat(versions=[4]).is_writable,
+        uuid_variant,
+        uuid_timestamp_field,
+        uuid_unix_nanos,
+        uuid_unix_millis,
+    ]
+    for call in calls:
+        with pytest.raises(TypeError, match=r"^the bits of a UUID must be an int, not unset$") as e:
+            call(value)
+        assert e.value.__context__ is None
+
+
 class _LyingInt(int):
     """An ``int`` whose comparisons, hash and shifts say what it is not."""
 

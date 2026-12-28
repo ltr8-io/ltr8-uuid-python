@@ -16,6 +16,7 @@ _GREGORIAN_TO_UNIX_NANOS = 12_219_292_800 * 1_000_000_000
 _BITS = UUID.__dict__["int"]
 _UUID_END = 1 << 128
 OUT_OF_RANGE = "the bits of a UUID are from 0 to 2**128 - 1"
+_UNSET = object()
 
 
 def value_bits(value: object) -> int | None:
@@ -27,9 +28,14 @@ def value_bits(value: object) -> int | None:
     """
     if not issubclass(type(value), UUID):
         raise TypeError(f"the value must be a uuid.UUID, not {type(value).__name__}")
-    held: object = _BITS.__get__(value, UUID)
+    try:
+        held: object = _BITS.__get__(value, UUID)
+    except AttributeError:
+        # A UUID made past its constructor, with no bits set: it holds no ``int`` either.
+        held = _UNSET
     if not issubclass(type(held), int):
-        raise TypeError(f"the bits of a UUID must be an int, not {type(held).__name__}")
+        kind = "unset" if held is _UNSET else type(held).__name__
+        raise TypeError(f"the bits of a UUID must be an int, not {kind}")
     number = int.__index__(cast(int, held))
     return number if 0 <= number < _UUID_END else None
 

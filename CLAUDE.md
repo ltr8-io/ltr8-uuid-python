@@ -8,7 +8,7 @@ private:
 |---|---|
 | `_read.py` | The one form of a text, as a regular expression of 36 characters, of a `str` and of octets; the range that `pos` and `endpos` give; the view of octets; the 128 bits of a text in the form; and why a text is not, found by a walk of at most 36 characters or octets, for a refusal alone |
 | `_format.py` | `UuidFormat`: its options, its reads and writes, the protocols of a caller's refusal, and the library's own refusals |
-| `_inspect.py` | The variant, and the timestamp field, the exact time and the milliseconds of versions 1, 6 and 7 |
+| `_inspect.py` | The 128 bits a `uuid.UUID` holds, read from the host's slot and made a plain `int`; the variant, and the timestamp field, the exact time and the milliseconds of versions 1, 6 and 7 |
 | `_errors.py`, `_constants.py` | The refusals and the types of their values; `NIL` and `MAX` |
 
 **The value is the standard library's `uuid.UUID`, and the port defines no type for one.** A format
@@ -17,10 +17,16 @@ hyphens anywhere, `0x` and `_`. It answers the variant and the time itself, sinc
 `variant` answers strings of its own, not the four names of the suite, and its `time` is a number in
 every variant and version. Where the host answers rightly the port adds no name, and a test holds
 the answer: the text, the 16 octets, the version, the order, equality. A format's write spells the
-text from the 128 bits itself, read through the host's own slot, so that a subclass's `__str__` or
-`int` changes nothing; it is the text `str(value)` answers. `re` is the engine of the read, with
-every digit written as `[0-9A-Fa-f]`. No `int(text, 16)` or `UUID(text)` judges a text: `int` is
-called on one already judged, to make the value.
+text from the 128 bits itself. Every write, check and function of the value reads the bits from the
+host's own slot, `UUID.__dict__["int"]`, and makes them a plain `int` by `int.__index__`:
+`uuid.UUID(int=x)` keeps the caller's `x` as it is, and a subclass of `uuid.UUID` may override
+`int`, so no `__format__`, shift, mask or property of the caller's is called. Bits outside 0 to
+2\*\*128 - 1 are refused as a half out of range is. A type is told by `type()`, never by
+`isinstance`, which asks an object's `__class__`. Octets of a subclass are read through
+`bytes.__buffer__` or `bytearray.__buffer__` from Python 3.12, where `memoryview` would call the
+subclass's own. The text written is the one `str(value)` answers of a plain UUID. `re` is the engine
+of the read, with every digit written as `[0-9A-Fa-f]`. No `int(text, 16)` or `UUID(text)` judges a
+text: `int` is called on one already judged, to make the value.
 
 `README.md` is the account a consumer reads. Outstanding work is the hub's issues, and this
 repository keeps no list of its own.
@@ -181,7 +187,25 @@ Each is easy to break silently; the test that holds it is named.
   `::test_octets_of_a_subclass_are_read_through_the_buffer`,
   `::test_a_uuid_is_written_by_the_bits_it_holds_and_not_its_subclasss_methods`,
   `::test_halves_are_made_plain_ints_before_they_are_judged`,
-  `test_options.py::test_a_name_and_a_version_are_made_plain_before_they_are_judged`).
+  `test_options.py::test_a_name_and_a_version_are_made_plain_before_they_are_judged`). From
+  Python 3.12 octets of a subclass are read through the built-in's buffer and not the subclass's
+  `__buffer__`, and its `__release_buffer__` is the one method the host calls
+  (`test_pretenders.py::test_octets_of_a_subclass_are_read_through_the_buffer_of_the_built_in`,
+  `::test_a_subclass_own_buffer_would_read_other_octets`,
+  `::test_a_subclass_release_of_its_buffer_is_the_one_method_the_host_calls`).
+- **The bits a UUID holds are made a plain `int`** before a write, a check or a function of the
+  value uses them, and bits outside 128 are a `ValueError`, and not writable
+  (`test_format.py::test_the_bits_a_uuid_keeps_are_made_a_plain_int_before_they_are_used`,
+  `::test_bits_outside_128_are_refused_as_a_half_out_of_range_is`,
+  `::test_bits_that_are_no_int_are_a_type_error`).
+- **A type is told by `type()`, never by `isinstance`**, so that an object whose `__class__` claims
+  another type is taken for what it is (`test_pretenders.py`, a test for each type test).
+- **An octet beyond ASCII is never a hyphen nor a digit**, 0xAD, a hyphen with its high bit set,
+  among them
+  (`test_reads.py::test_a_hyphen_with_its_high_bit_set_is_no_hyphen`,
+  `::test_a_digit_with_its_high_bit_set_is_no_digit`).
+- **Every public class reports `ltr8.uuid`**, the nested protocols among them
+  (`test_surface.py::test_every_public_class_names_the_package_and_is_found_by_its_name`).
 - **What a format writes, it reads back to an equal UUID, and what it refuses to write it refuses to
   read**, for the same constraint
   (`test_format.py::test_a_refused_write_answers_nothing_and_a_written_text_reads_back`).

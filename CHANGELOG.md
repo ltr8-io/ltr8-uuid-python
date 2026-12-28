@@ -11,11 +11,17 @@ names.
 
 What a caller of 1.0.0 loses:
 
-- `parse_uuid`, `try_parse_uuid` and `is_valid_uuid`: `UuidFormat.STANDARD`'s `read`, `try_read`
-  and `is_valid`.
-- `UuidParser`, with its `parse`, `try_parse` and `is_valid`: `UuidFormat`, made with the same
-  keywords `variants` and `versions`, and its `read`, `try_read` and `is_valid`. Its `variants` and
-  `versions` answer as a parser's did.
+- Breaking: `parse_uuid`, `try_parse_uuid` and `is_valid_uuid` are removed, with no alias. A
+  caller calls `UuidFormat.STANDARD`'s `read`, `try_read` and `is_valid`.
+- Breaking: `UuidParser`, with its `parse`, `try_parse` and `is_valid`, is removed, with no alias. A
+  caller makes a `UuidFormat` with the same keywords `variants` and `versions`, and calls its
+  `read`, `try_read` and `is_valid`. Its `variants` and `versions` answer as a parser's did.
+- Breaking: the `args` of a `UuidConstraintError` change in their message.
+  `("the variant is not one the parser admits", "VARIANTS")` becomes
+  `("the variant is not one the format admits", "VARIANTS")`, and
+  `("the version is not one the parser admits", "VERSIONS")` becomes
+  `("the version is not one the format admits", "VERSIONS")`. A caller that compares `args` or the
+  message compares the new; one that reads `constraint` changes nothing.
 
 What it gains:
 
@@ -40,21 +46,31 @@ What it gains:
   `DEFAULT_READ_REFUSAL` and `DEFAULT_WRITE_REFUSAL` are the library's own, which hold nothing of
   the input.
 - The type `Octets`.
+- `UuidFormat.ReadRefusal` and `UuidFormat.WriteRefusal` report `ltr8.uuid` as their module, as
+  every public class does, so that they are shown, pickled and found by the name a caller imports
+  them by.
 
 What changed:
 
 - A `bytes` or a `bytearray` given to a read is read, where every read of 1.0.0, `try_parse_uuid`
   and `is_valid_uuid` among them, raised a `TypeError`. A `memoryview` is read too. Another type is
   a `TypeError` still, with a message that names the octets a read takes.
-- The message of a `UuidConstraintError` says "the format admits" where it said "the parser
-  admits". The message of a `LENGTH` refusal of octets states their number in octets. The message
-  is not part of the contract.
+- The message of a `LENGTH` refusal of octets states their number in octets.
+- Fixed: the functions of the value, `uuid_variant`, `uuid_timestamp_field`, `uuid_unix_nanos` and
+  `uuid_unix_millis`, read the 128 bits a `uuid.UUID` holds, made a plain `int`. 1.0.0 read
+  `value.int`, so a subclass of `uuid.UUID` that overrides `int`, or a subclass of `int` given to
+  `uuid.UUID(int=...)`, which the host keeps as it is, changed their answers by its own methods. A
+  UUID whose bits were set outside 0 to 2\*\*128 - 1, past its constructor, is a `ValueError`.
+- A type is told by the object's own type, and not by its `__class__`: an object that claims to be
+  a `uuid.UUID`, a `str`, an `int` or octets and is not one is a `TypeError`, where 1.0.0 took it
+  for what it claims.
 - A variant given to the constructor is made a plain `str`, and a version a plain `int`, before it
   is judged, so that no `__eq__` or `__hash__` of a subclass of the caller's is called; 1.0.0
   called them when it judged the value.
 
-`UuidParserError`, `UuidSyntaxError`, `UuidConstraintError`, their `args`, reasons and constraints,
-`NIL`, `MAX`, the functions of the value and every answer of a read of a `str` are unchanged.
+`UuidParserError`, `UuidSyntaxError` and `UuidConstraintError`, their reasons and constraints, the
+`args` of a `UuidSyntaxError`, `NIL`, `MAX`, and every answer of a read of a `str` but the message
+of a constraint are unchanged.
 
 ## 1.0.0 - 2026-12-17
 

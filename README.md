@@ -137,6 +137,7 @@ equal to it.
 | `parser.variants`, `parser.versions`       | `fmt.variants`, `fmt.versions`, unchanged                    |
 | `str(value)`                               | unchanged; `fmt.write(value)` refuses what the options refuse |
 | a `bytes` or a `bytearray`, a `TypeError`  | read as the text's ASCII, an index counting octets           |
+| `UuidConstraintError.args`, `("the variant is not one the parser admits", "VARIANTS")` | `("the variant is not one the format admits", "VARIANTS")`, and so for `versions`; `constraint` unchanged |
 
 ## A value of your own, and a refusal of your own
 
@@ -196,7 +197,17 @@ except ValueError as error:
   place as ASCII. An index counts the code points of a `str` and the octets of octets. Each octet is
   judged alone, and one beyond ASCII is never a digit nor a hyphen, whether it begins a character of
   UTF-8, continues one or does neither. A text that holds a lone surrogate is refused, as any other
-  character that is no digit is. Another type is a `TypeError`.
+  character that is no digit is. Another type is a `TypeError`. A released `memoryview` is the
+  host's `ValueError`, from a quiet read and a check too: a caller's fault, as a wrong type is, and
+  no refusal.
+- **What a text is, is told by its own type**, and not by what its `__class__` claims. A subclass of
+  `str`, `bytes` or `bytearray` is read as the built-in it is, through `str`'s own methods or the
+  built-in's own buffer, and none of its methods is called: from Python 3.12 a class may give
+  `memoryview` a buffer of its own by `__buffer__`, and a read takes `bytes.__buffer__` or
+  `bytearray.__buffer__` in its place. The one exception is `__release_buffer__`, which the host
+  itself calls on a subclass from Python 3.12 when a read lets its octets go. It cannot change the
+  octets read, and what it raises the host passes to `sys.unraisablehook`, and the read answers as
+  it would.
 - **A read takes a part of a larger text**, by `pos` and `endpos`, as `re.Pattern.match` does, but
   that an index too large to hold is held to the text, where `re` raises an `OverflowError`. It
   copies none of the rest and looks at no more than 36 characters of it. The whole part has to be a
@@ -259,6 +270,11 @@ except ValueError as error:
 - **An argument of the wrong type is a `TypeError`**, also from a read whose name begins `try_`
   and from a check. A half of a UUID outside 0 to 2\*\*64 - 1 is a `ValueError` of `write_value`,
   and `is_writable_value` answers `False` of it.
+- **A UUID is judged by the 128 bits it holds**, made a plain `int`. `uuid.UUID(int=x)` keeps the
+  caller's `x` itself, and a subclass of `uuid.UUID` may override `int`, `hex` or `__str__`: no
+  method of either is called by a write, a check or a function of the value. Bits set outside 0 to
+  2\*\*128 - 1, which only a caller past the constructor can set, are a `ValueError` of `write` and
+  of each function of the value, and `is_writable` answers `False` of them.
 - **No option limits the length of a text.** The form bounds it at 36 characters, and a longer text
   is refused for `LENGTH` at index 36 without its 37th character being read.
 
@@ -306,10 +322,8 @@ in full.
 
 ## Origin
 
-This port was written from the hub's documents, its conformance suite and RFC 9562. Its format
-follows the rules every ltr8 library's format keeps, and the Java's and the TypeScript's formats
-were read as worked readings of them; no answer is taken from either, and each is the suite's. Like
-every port of the project, it knows nothing of TSON and is useful without it.
+This port was written from the hub's documents, its conformance suite and RFC 9562. Like every
+port of the project, it knows nothing of TSON and is useful without it.
 
 ## Licence
 

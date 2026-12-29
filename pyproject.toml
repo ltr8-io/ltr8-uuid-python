@@ -66,6 +66,11 @@ ignore = [
   "PLR2004", # the layout of RFC 9562 is written as its sections write it: bit positions and widths
 ]
 
+[tool.ruff.lint.per-file-ignores]
+# The shared reader of the hub's suite, the same bytes in every Python port: a case is judged by a
+# branch for each rule of the contract, and its helpers take the case's parts by place.
+"tests/hub/*" = ["PLR0911", "PLR0912", "PLR0913", "PLR0915", "PLR0917"]
+
 [tool.mypy]
 strict = true
 files = ["src", "tests"]
@@ -77,5 +82,5 @@ warn_unreachable = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
-addopts = ["-ra", "--strict-markers", "--strict-config"]
+addopts = ["-ra", "--strict-markers", "--strict-config", "-p", "pytester"]
 xfail_strict = true

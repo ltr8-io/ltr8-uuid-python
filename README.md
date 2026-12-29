@@ -281,14 +281,17 @@ except ValueError as error:
 
 ## Conformance
 
-The library passes every case of the project's conformance suite, kept at the hub, at the commit
-its file `SUITE_PIN` names: 1,813 cases of 17 files. It runs all 1,813 and skips none: the 165 cases
-of `octets` and the 2 of a text that holds a lone surrogate, as a `str` can. Each case is asked of
-every read of the format made with its options, and of `STANDARD` where it has none: of a UUID, of
-the text as given and of a value made of its halves, raising and quiet, and the check; of a range
-of a larger text; and of the UTF-8 of each text a `str` holds, as a `bytearray`. Each text read is
-written back by every write and read again, each text is written as given, and the value of a text
-refused for an option is written again and refused for it.
+The tests read the project's conformance suite at the hub commit that `SUITE_PIN` names: 1,974
+cases of 18 files, written to version 3 of the case format. The port lacks no capability, and runs
+every case: the 165 of octets, the 2 of a lone surrogate, which a `str` holds, and the 184 that
+write a value, 152 of them under options and 96 refused. Each case is asked of the format of no
+option, of `STANDARD`, of one made with the case's options and of one made with the reader's own
+refusals, through every read: to a UUID, through a value function of its halves, and of the text
+as given; of the read that answers `None`, of the check, of a range of a larger text, of the text's
+UTF-8 as octets, of the write of the text as given, and of every write and its check. A refusal is
+compared exactly, its kind, its reason or constraint and its index, and holds nothing of the text.
+The variant and the version a refusal for an option is handed are held to the value's digits. A
+wrong answer planted in a copy of the cases, or in the library, is shown to fail the reader.
 
 ## Building
 

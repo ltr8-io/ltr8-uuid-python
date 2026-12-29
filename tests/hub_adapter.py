@@ -20,22 +20,20 @@ from ltr8.uuid import (
     uuid_variant,
 )
 from tests.hub.suite import (
-    ABSENT,
     Adapter,
     Calls,
     Case,
     Counts,
     FormatAdapter,
+    Handed,
     Json,
     Listing,
     Options,
-    Outcome,
     PortRefusal,
     Read,
     RefusalKind,
     Write,
     WriteText,
-    outcome_of,
     recorded,
 )
 
@@ -170,8 +168,9 @@ READS = (
     Read("read", "raising", answer=lambda v, c: _fields(v)),
     Read("try_read", "quiet", answer=lambda v, c: _fields(v)),
     Read("is_valid", "whether"),
-    Read("read_value", "raising", _value_function, answer=_through_halves),
-    Read("try_read_value", "quiet", _value_function, answer=_through_halves),
+    # The value function is handed the value alone: its two halves.
+    Read("read_value", "raising", _value_function, answer=_through_halves, handed=Handed(2)),
+    Read("try_read_value", "quiet", _value_function, answer=_through_halves, handed=Handed(2)),
     Read("read_str", "raising", answer=_through_str, expected=_as_given),
     Read("try_read_str", "quiet", answer=_through_str, expected=_as_given),
 )
@@ -269,30 +268,8 @@ def _order(value: UUID) -> list[str]:
 
 # What a refusal for an option is handed (The options, What a write's refusal is handed): the
 # variant by the first digit of the fourth group, and the four version bits by the first digit of
-# the third, whatever the variant. The reader's caller refusals are handed them, and no statement
-# of the adapter's holds a figure made of the value: these questions hold them.
-
-
-class _Found(Exception):
-    def __init__(self, handed: tuple[Any, ...]) -> None:
-        super().__init__(handed)
-        self.handed = handed
-
-
-class _Finder:
-    """A caller's refusal of a read and of a write, which answers what it was handed after the
-    text, the range and the format."""
-
-    __slots__ = ()
-
-    def syntax(self, *handed: Any) -> Exception:
-        return _Found(("syntax", *handed[-2:]))
-
-    def constraint(self, *handed: Any) -> Exception:
-        return _Found(handed[-3:])
-
-
-_FINDER = _Finder()
+# the third, whatever the variant. ``case_figures`` states them, and the reader holds them on
+# every read and write of each case and on what its caller refusals are handed.
 
 
 def _found(text: str) -> tuple[str, int]:
@@ -301,38 +278,15 @@ def _found(text: str) -> tuple[str, int]:
     return variant, int(text[14], 16)
 
 
-def _handed_found(name: str, call: Callable[[], Any], constraint: str, text: str) -> list[str]:
-    outcome = outcome_of(call)
-    want = (constraint.upper(), *_found(text))
-    if type(outcome.raised) is not _Found:
-        return [f"{name} under the case's options answered {outcome!a}, and not the refusal {want}"]
-    if outcome.raised.handed != want:
-        return [f"{name}'s refusal was handed {outcome.raised.handed!a}, and not {want!a}"]
-    return []
-
-
-def _finding(options: Options | None) -> UuidFormat:
-    return UuidFormat(**dict(options or {}), read_refusal=_FINDER, write_refusal=_FINDER)
-
-
-def _writes_found(fmt: UuidFormat, value: UUID, constraint: str) -> list[str]:
-    text = str(value)
-    most, least = value.int >> 64, value.int & _HALF
-    return _handed_found(
-        "write", lambda: recorded(fmt.write, value), constraint, text
-    ) + _handed_found(
-        "write_value", lambda: recorded(fmt.write_value, most, least), constraint, text
-    )
-
-
-_READ_FOUND = ["UuidFormat.read", "UuidFormat.write_str"]
-_WRITE_FOUND = ["UuidFormat.write", "UuidFormat.write_value"]
-
-
-def _constraint_of(case: Case) -> str | None:
-    refused = case.refused or {}
-    constraint = refused.get("constraint")
-    return constraint if type(constraint) is str else None
+def _found_figures(case: Case, side: str, caller: bool) -> dict[str, Any]:
+    """The figures a refusal for ``variants`` or ``versions`` carries, of what the text or the
+    value holds: the caller's is handed the variant and the four version bits found, on a read and
+    on a write alike (The options, What a write's refusal is handed); the library's carries none."""
+    if not caller:
+        return {}
+    text = case.input if type(case.input) is str else str(_of_case(case.value))
+    variant, version = _found(text)
+    return {"variant": variant, "version": version}
 
 
 def _more(case: Case) -> list[str]:
@@ -340,23 +294,7 @@ def _more(case: Case) -> list[str]:
     if isinstance(accepted, dict):
         value = _of_case(accepted)
         return _members(value, accepted) + _order(value)
-    constraint = _constraint_of(case)
-    if constraint is None or type(case.input) is not str:
-        return []
-    text = case.input
-    fmt = _finding(case.options)
-    return (
-        _handed_found("read", lambda: recorded(fmt.read, text), constraint, text)
-        + _handed_found("write_str", lambda: recorded(fmt.write_str, text), constraint, text)
-        + _writes_found(fmt, UUID(text), constraint)
-    )
-
-
-def _more_value(case: Case, value: Any, answered: Mapping[str, Outcome]) -> list[str]:
-    constraint = _constraint_of(case)
-    if constraint is None or type(value) is not UUID:
-        return []
-    return _writes_found(_finding(case.options), value, constraint)
+    return []
 
 
 def _times(timed: bool) -> list[str]:
@@ -370,13 +308,7 @@ def _more_required(case: Case) -> list[str]:
     accepted = case.accepted
     if isinstance(accepted, dict):
         return ["sorted", *_times("timestamp" in accepted)]
-    if _constraint_of(case) is None:
-        return []
-    if case.value is not ABSENT:
-        return _WRITE_FOUND
-    if type(case.input) is not str:
-        return []
-    return _READ_FOUND + _WRITE_FOUND
+    return []
 
 
 FORMAT = FormatAdapter(
@@ -395,8 +327,8 @@ FORMAT = FormatAdapter(
     fields=_fields,
     spelling=_spelling,
     more=_more,
-    more_value=_more_value,
     more_required=_more_required,
+    case_figures={"variants": _found_figures, "versions": _found_figures},
     hidden_parts=_hidden,
     unasked={
         "variants": "an option, held through the format the case's options make",
@@ -422,25 +354,23 @@ ADAPTER = Adapter(
         asked={
             "UuidFormat": 12,
             "UuidFormat with the reader's refusals": 12,
-            "UuidFormat.read": 70,
-            "UuidFormat.write": 166,
-            "UuidFormat.write_str": 70,
-            "UuidFormat.write_value": 166,
-            "by STANDARD": 141761,
-            "by UuidFormat": 152713,
-            "by UuidFormat with the reader's refusals": 152713,
+            "by STANDARD": 162_789,
+            "by UuidFormat": 175_295,
+            "by UuidFormat with the reader's refusals": 175_295,
             "is_valid(a bytes whose methods lie)": 5211,
             "is_valid(a memoryview of a part)": 5211,
             "is_valid(a range of a bytearray)": 5211,
             "is_valid(a range of a memoryview)": 5211,
             "is_valid(a range of a str in its own characters)": 4719,
             "is_valid(a range of a str)": 4728,
+            "is_valid(a range of a str beside lone surrogates)": 4_728,
             "is_valid(a range of bytes in its own characters)": 5202,
             "is_valid(a range of bytes)": 5211,
             "is_valid(bytearray)": 5211,
             "is_valid(bytes)": 5211,
             "is_valid(memoryview)": 5211,
             "is_valid(str)": 4728,
+            "is_valid(a str whose methods lie)": 4728,
             "is_writable": 2429,
             "is_writable again": 140,
             "is_writable_str": 4728,
@@ -454,36 +384,42 @@ ADAPTER = Adapter(
             "read(a range of a memoryview)": 5211,
             "read(a range of a str in its own characters)": 4719,
             "read(a range of a str)": 4728,
+            "read(a range of a str beside lone surrogates)": 4_728,
             "read(a range of bytes in its own characters)": 5202,
             "read(a range of bytes)": 5211,
             "read(bytearray)": 5211,
             "read(bytes)": 5211,
             "read(memoryview)": 5211,
             "read(str)": 4728,
+            "read(a str whose methods lie)": 4728,
             "read_str(a bytes whose methods lie)": 5211,
             "read_str(a memoryview of a part)": 5211,
             "read_str(a range of a bytearray)": 5211,
             "read_str(a range of a memoryview)": 5211,
             "read_str(a range of a str in its own characters)": 4719,
             "read_str(a range of a str)": 4728,
+            "read_str(a range of a str beside lone surrogates)": 4_728,
             "read_str(a range of bytes in its own characters)": 5202,
             "read_str(a range of bytes)": 5211,
             "read_str(bytearray)": 5211,
             "read_str(bytes)": 5211,
             "read_str(memoryview)": 5211,
             "read_str(str)": 4728,
+            "read_str(a str whose methods lie)": 4728,
             "read_value(a bytes whose methods lie)": 5211,
             "read_value(a memoryview of a part)": 5211,
             "read_value(a range of a bytearray)": 5211,
             "read_value(a range of a memoryview)": 5211,
             "read_value(a range of a str in its own characters)": 4719,
             "read_value(a range of a str)": 4728,
+            "read_value(a range of a str beside lone surrogates)": 4_728,
             "read_value(a range of bytes in its own characters)": 5202,
             "read_value(a range of bytes)": 5211,
             "read_value(bytearray)": 5211,
             "read_value(bytes)": 5211,
             "read_value(memoryview)": 5211,
             "read_value(str)": 4728,
+            "read_value(a str whose methods lie)": 4728,
             "sorted": 688,
             "try_read(a bytes whose methods lie)": 5211,
             "try_read(a memoryview of a part)": 5211,
@@ -491,36 +427,42 @@ ADAPTER = Adapter(
             "try_read(a range of a memoryview)": 5211,
             "try_read(a range of a str in its own characters)": 4719,
             "try_read(a range of a str)": 4728,
+            "try_read(a range of a str beside lone surrogates)": 4_728,
             "try_read(a range of bytes in its own characters)": 5202,
             "try_read(a range of bytes)": 5211,
             "try_read(bytearray)": 5211,
             "try_read(bytes)": 5211,
             "try_read(memoryview)": 5211,
             "try_read(str)": 4728,
+            "try_read(a str whose methods lie)": 4728,
             "try_read_str(a bytes whose methods lie)": 5211,
             "try_read_str(a memoryview of a part)": 5211,
             "try_read_str(a range of a bytearray)": 5211,
             "try_read_str(a range of a memoryview)": 5211,
             "try_read_str(a range of a str in its own characters)": 4719,
             "try_read_str(a range of a str)": 4728,
+            "try_read_str(a range of a str beside lone surrogates)": 4_728,
             "try_read_str(a range of bytes in its own characters)": 5202,
             "try_read_str(a range of bytes)": 5211,
             "try_read_str(bytearray)": 5211,
             "try_read_str(bytes)": 5211,
             "try_read_str(memoryview)": 5211,
             "try_read_str(str)": 4728,
+            "try_read_str(a str whose methods lie)": 4728,
             "try_read_value(a bytes whose methods lie)": 5211,
             "try_read_value(a memoryview of a part)": 5211,
             "try_read_value(a range of a bytearray)": 5211,
             "try_read_value(a range of a memoryview)": 5211,
             "try_read_value(a range of a str in its own characters)": 4719,
             "try_read_value(a range of a str)": 4728,
+            "try_read_value(a range of a str beside lone surrogates)": 4_728,
             "try_read_value(a range of bytes in its own characters)": 5202,
             "try_read_value(a range of bytes)": 5211,
             "try_read_value(bytearray)": 5211,
             "try_read_value(bytes)": 5211,
             "try_read_value(memoryview)": 5211,
             "try_read_value(str)": 4728,
+            "try_read_value(a str whose methods lie)": 4728,
             "uuid_timestamp_field": 688,
             "uuid_unix_millis": 241,
             "uuid_unix_nanos": 241,
@@ -560,14 +502,8 @@ ADAPTER = Adapter(
             "uuid_unix_millis": 241,
             "uuid_unix_nanos": 241,
         },
-        # Its rules, asked through every case that sets them; and the variant and the version a
-        # refusal for an option is handed, by the reads and writes the adapter asks of it.
-        "The options": {
-            "UuidFormat.read": 70,
-            "UuidFormat.write_str": 70,
-            "UuidFormat.write": 166,
-            "UuidFormat.write_value": 166,
-        },
+        "The options": "its rules, asked through every case that sets them, and the variant and"
+        " the version a refusal for an option carries, held as case_figures states them",
         "Disputed cases": "no case is disputed, and the reader reads none",
         "The tools": "the hub's tools, of which the shared tests run the plants",
     },

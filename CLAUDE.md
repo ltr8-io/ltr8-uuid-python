@@ -167,14 +167,13 @@ Each is easy to break silently; the test that holds it is named.
   write, and holds nothing of the caller's text, its surroundings in a range, or its octets. The
   text is also read again with each digit and letter moved to the next of its kind, and a refusal
   that is the same holds the same words.
-  The adapter's own questions hold what no statement of it can: the variant and the four version
-  bits a refusal for an option is handed, of a read, of `write_str`, of `write` and of
-  `write_value`, to the value's digits, and the host's order of UUIDs to their octets. The run's
-  notes list first, under `NOT HELD:`, what the adapter claims and no reader can hold: the sections
-  The format, The reasons, Disputed cases and The tools, stated as asking a port nothing more than
-  the cases do; the whole text named as the part a refusal must not hold, and the reads in which
-  moving it changes the refusal; and the figures of a refusal for `variants` or `versions`, which
-  the reader holds of no option that is a list, and which the adapter's own questions hold.
+  The variant and the four version bits a refusal for an option carries are the adapter's
+  `case_figures`, made of the value's digits, and the reader holds them on every read and write of
+  each case and on what its caller refusals are handed. The adapter's own questions hold the host's
+  order of UUIDs to their octets. The run's notes list first, under `NOT HELD:`, what the adapter
+  claims and no reader can hold: the sections The format, The options, The reasons, Disputed cases
+  and The tools, stated as asking a port nothing more than the cases do; and the whole text named
+  as the part a refusal must not hold, and the reads in which moving it changes the refusal.
 - **A suite that is not fetched, or is of another commit, fails** and never skips
   (`::test_a_checkout_at_another_commit_or_none_is_a_fault` and
   `::test_the_environment_names_a_checkout_held_to_the_pin`). Each plant the hub's tool makes, and

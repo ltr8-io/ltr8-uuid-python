@@ -37,8 +37,8 @@ whose `CLAUDE.md` describes the flow across repositories. The hub holds what eve
 
 - the issues, for every port: this repository takes none;
 - `conformance/cases/`, the conformance suite, whose `README.md` is the contract of what every port
-  answers. The tests here read it at the hub commit `SUITE_PIN` names, written to version 2 of the
-  case format; the hub's `main` is at version 3, which this port's reader does not read yet;
+  answers. The tests here read it at the hub commit `SUITE_PIN` names, written to version 3 of the
+  case format;
 - `docs/surface.md`, each public name in each language, and `docs/answers.md`, the answers a port
   could give differently, which each rule below names;
 - `docs/differences.md`, the differences between ports that are deliberate. This port lacks no
@@ -94,9 +94,15 @@ line, 3.15, on `ubuntu-26.04`. The job is named `Python 3.11`, as `main`'s prote
 - `scripts/fetch-suite.sh` takes the suite from the sibling checkout `../ltr8-uuid` where that holds
   the commit, and otherwise from GitHub, with no token. A suite that is not fetched, or is of
   another commit, fails the tests and is never skipped.
-- `LTR8_HUB_UUID` names another checkout of the hub to read the cases of, so that a change to the
-  suite is tried before the pin moves. With it, the hub's `ltr8cases.py plant` shows that the reader
-  finds a fault: give `--out` a directory `conformance/cases` within the one it names.
+- `LTR8_HUB_UUID` names another directory of the hub's suite to read the cases of. A git checkout of
+  the hub is held by its own commit: its `HEAD` must be `SUITE_PIN`, nothing under its
+  `conformance/` may differ from that commit, each file compared with the commit's blob so that no
+  index flag or ignore hides a change, and a `PIN` in it is not read. Any other directory is held by
+  its `PIN`, as `.suite/` is. To try a change to the suite before the pin moves, commit it in a
+  clone of the hub, set `SUITE_PIN` to that commit in the working tree alone, uncommitted, and name
+  the clone. With it, the hub's `ltr8cases.py plant` shows that the reader finds a fault: give
+  `--out` a directory `conformance/cases` within one that holds a `PIN` of the pin, and name that
+  directory.
 
 ## Shipping a change
 
@@ -151,20 +157,42 @@ agreed it. `pyproject.toml` holds the next development version, `1.0.1.dev0`, an
 
 Each is easy to break silently; the test that holds it is named.
 
-- **Every case of the suite is asked, and passes**: 1,813 at the pin, all run and none skipped, with
-  the count of each file asserted (`test_conformance_suite.py::test_answers_every_case` and
-  `::test_asks_every_case_there_is`). Each is asked of `UuidFormat.STANDARD` where it sets no
-  option and of a format made with its options or with none, through each read, to a UUID, through
-  a value function and of the text as given, of the read that answers None, of the check, of a
-  range of a larger text and of the text's UTF-8. Each value read is written by every write and read
-  again, each text is written as given, and the value of a text refused for an option is written
-  again and refused for it (`::test_asks_each_case_every_question_its_shape_asks`). A case is never
-  changed to fit the port.
+- **Every case of the suite is asked, and passes**: 1,974 at the pin, of version 3 of the case
+  format, every one run and none skipped: the 165 of `octets`, the 2 of
+  `lone_surrogates`, the 152 of `write_options` and the 96 of `write_reasons`. The suite's reader
+  is `tests/hub/`, the same bytes in every Python port, kept at ltr8-datetime-python, and
+  `tests/hub_adapter.py` is this port's adapter of it, the one file that names the library. The
+  count of each file and each capability is asserted, and the capabilities, the README's tables
+  and its own sections are held to the adapter's listing both ways
+  (`test_hub_suite.py::test_the_suite_passes`). Each case is asked of every read of the format made
+  of its options, or of none and of `STANDARD` where it has none, and of one made with the
+  reader's caller refusals, in each form of a text and of octets, of every write and every check,
+  and each figure of the run is the adapter's exactly, and held to a count of the case files
+  (`::test_the_figures_are_counted_from_the_cases`). A case is never changed to fit the port. A
+  refusal is compared exactly, its kind, its reason or constraint and its index, of a read and of a
+  write, and holds nothing of the caller's text, its surroundings in a range, or its octets. The
+  text is also read again with each digit and letter moved to the next of its kind, and a refusal
+  that is the same holds the same words.
+  The variant and the four version bits a refusal for an option carries are the adapter's
+  `case_figures`, made of the value's digits, and the reader holds them on every read and write of
+  each case and on what its caller refusals are handed. The adapter's own questions hold the host's
+  order of UUIDs to their octets. The run's notes list first, under `NOT HELD:`, what the adapter
+  claims and no reader can hold: the sections The format, The options, The reasons, Disputed cases
+  and The tools, stated as asking a port nothing more than the cases do; and the whole text named
+  as the part a refusal must not hold, and the reads in which moving it changes the refusal.
 - **A suite that is not fetched, or is of another commit, fails** and never skips
-  (`test_conformance_suite.py::test_a_suite_that_is_not_fetched_fails`). A wrong answer in a copy of
-  the cases fails it (`::test_finds_a_wrong_answer`, and `ltr8cases.py plant` as Build says).
-- **The suite's reader passes over nothing it does not know** (`test_suite_reader.py`).
-  `suite_reader.py` knows nothing of UUIDs, so that another port can take it.
+  (`::test_a_checkout_at_another_commit_or_none_is_a_fault` and
+  `::test_the_environment_names_a_checkout_held_to_the_pin`). Each plant the hub's tool makes, and
+  each table of the README planted, fails the reader alone by the hold it names
+  (`::test_each_plant_of_the_hub_fails_by_its_hold`,
+  `::test_each_table_of_the_readme_is_held_both_ways`). So does an answer planted in the library:
+  each entry point answered wrong, or left out, fails the first case that asks it
+  (`::test_each_entry_planted_wrong_fails`, `::test_each_entry_left_out_fails`).
+- **The suite's reader passes over nothing it does not know**: `tests/hub/test_reader.py` runs it
+  over a made-up library and hub (`tests/hub/made_up.py`), each of whose plants fails by the hold
+  that catches it. The reader knows nothing of UUIDs, so that another port can take it.
+- **No test is skipped**: a skip would pass where the suite is not fetched (`tests/conftest.py`,
+  `tests/hub/test_reader.py::test_no_test_is_skipped`).
 - **The characters are judged before the length**, and a text is refused at the first one out of
   place (`test_reads.py::test_refuses_at_the_first_character_out_of_place`). `docs/answers.md`, A
   refusal.

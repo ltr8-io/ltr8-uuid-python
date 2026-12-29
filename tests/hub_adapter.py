@@ -494,7 +494,9 @@ ADAPTER = Adapter(
     sections={
         "The format": "its rules, asked through every case of the format, of a str and its octets",
         "The reasons": "the reasons, read and held to the listing",
-        # Its members, made by the library's functions of the value, and the order of UUIDs.
+        # Its members, made by the library's functions of the value, and the order of UUIDs. Octets
+        # that are not 16, which no case holds, are held by test_host.py::
+        # test_octets_that_are_not_16_are_no_uuid_and_none_is_dropped.
         "The value": {
             "sorted": 688,
             "uuid_variant": 688,
@@ -503,7 +505,9 @@ ADAPTER = Adapter(
             "uuid_unix_nanos": 241,
         },
         "The options": "its rules, asked through every case that sets them, and the variant and"
-        " the version a refusal for an option carries, held as case_figures states them",
+        " the version a refusal for an option carries, held as case_figures states them; an option"
+        " of the wrong type, which no case holds, is held by"
+        " test_options.py::test_a_value_of_the_wrong_type_is_a_type_error",
         "Disputed cases": "no case is disputed, and the reader reads none",
         "The tools": "the hub's tools, of which the shared tests run the plants",
     },

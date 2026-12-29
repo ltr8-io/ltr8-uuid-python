@@ -94,9 +94,15 @@ line, 3.15, on `ubuntu-26.04`. The job is named `Python 3.11`, as `main`'s prote
 - `scripts/fetch-suite.sh` takes the suite from the sibling checkout `../ltr8-uuid` where that holds
   the commit, and otherwise from GitHub, with no token. A suite that is not fetched, or is of
   another commit, fails the tests and is never skipped.
-- `LTR8_HUB_UUID` names another checkout of the hub to read the cases of, so that a change to the
-  suite is tried before the pin moves. With it, the hub's `ltr8cases.py plant` shows that the reader
-  finds a fault: give `--out` a directory `conformance/cases` within the one it names.
+- `LTR8_HUB_UUID` names another directory of the hub's suite to read the cases of. A git checkout of
+  the hub is held by its own commit: its `HEAD` must be `SUITE_PIN`, nothing under its
+  `conformance/` may differ from that commit, each file compared with the commit's blob so that no
+  index flag or ignore hides a change, and a `PIN` in it is not read. Any other directory is held by
+  its `PIN`, as `.suite/` is. To try a change to the suite before the pin moves, commit it in a
+  clone of the hub, set `SUITE_PIN` to that commit in the working tree alone, uncommitted, and name
+  the clone. With it, the hub's `ltr8cases.py plant` shows that the reader finds a fault: give
+  `--out` a directory `conformance/cases` within one that holds a `PIN` of the pin, and name that
+  directory.
 
 ## Shipping a change
 
@@ -152,16 +158,16 @@ agreed it. `pyproject.toml` holds the next development version, `1.0.1.dev0`, an
 Each is easy to break silently; the test that holds it is named.
 
 - **Every case of the suite is asked, and passes**: 1,974 at the pin, of version 3 of the case
-  format, every one run and none skipped: the 165 of `octets` as a `bytearray`, the 2 of
+  format, every one run and none skipped: the 165 of `octets`, the 2 of
   `lone_surrogates`, the 152 of `write_options` and the 96 of `write_reasons`. The suite's reader
   is `tests/hub/`, the same bytes in every Python port, kept at ltr8-datetime-python, and
   `tests/hub_adapter.py` is this port's adapter of it, the one file that names the library. The
   count of each file and each capability is asserted, and the capabilities, the README's tables
   and its own sections are held to the adapter's listing both ways
-  (`test_hub_suite.py::test_the_suite_passes`). Each case is asked of every read of the format of
-  no option, of `STANDARD` and of one made with the reader's caller refusals, in each form of a
-  text and of octets, of every write and every check, and each figure of the run is the adapter's
-  exactly, and held to a count of the case files
+  (`test_hub_suite.py::test_the_suite_passes`). Each case is asked of every read of the format made
+  of its options, or of none and of `STANDARD` where it has none, and of one made with the
+  reader's caller refusals, in each form of a text and of octets, of every write and every check,
+  and each figure of the run is the adapter's exactly, and held to a count of the case files
   (`::test_the_figures_are_counted_from_the_cases`). A case is never changed to fit the port. A
   refusal is compared exactly, its kind, its reason or constraint and its index, of a read and of a
   write, and holds nothing of the caller's text, its surroundings in a range, or its octets. The

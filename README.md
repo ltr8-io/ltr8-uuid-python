@@ -284,8 +284,8 @@ except ValueError as error:
 The tests read the project's conformance suite at the hub commit that `SUITE_PIN` names: 1,974
 cases of 18 files, written to version 3 of the case format. The port lacks no capability, and runs
 every case: the 165 of octets, the 2 of a lone surrogate, which a `str` holds, and the 184 that
-write a value, 152 of them under options and 96 refused. Each case is asked of the format of no
-option, of `STANDARD`, of one made with the case's options and of one made with the reader's own
+write a value, 152 of them under options and 96 refused. Each case is asked of the format made of
+its options, or of none and of `STANDARD` where it has none, and of one made with the reader's own
 refusals, through every read: to a UUID, through a value function of its halves, and of the text
 as given; of the read that answers `None`, of the check, of a range of a larger text, of the text's
 UTF-8 as octets, of the write of the text as given, and of every write and its check. A refusal is

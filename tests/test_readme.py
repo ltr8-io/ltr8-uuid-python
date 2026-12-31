@@ -43,7 +43,7 @@ def test_the_examples_answer_as_written() -> None:
     # One after another, as a reader meets them, so a later one uses the names of an earlier.
     names: dict[str, Any] = {"check": check}
     blocks = _BLOCK.findall(README)
-    assert len(blocks) == README.count("```python") == 9
+    assert len(blocks) == README.count("```python") == 11
     written = 0
     for indent, block in blocks:
         source = "".join(line.removeprefix(indent) for line in block.splitlines(keepends=True))
@@ -54,7 +54,7 @@ def test_the_examples_answer_as_written() -> None:
         assert transformer.count == len(re.findall(_STATED.pattern, source, re.MULTILINE))
         written += transformer.count
     # Every check written ran: one in an ``except`` that is never entered would not.
-    assert len(ran) == written == 26
+    assert len(ran) == written == 37
 
 
 def test_names_every_public_name_and_the_conformance_counts() -> None:
@@ -63,6 +63,6 @@ def test_names_every_public_name_and_the_conformance_counts() -> None:
     for name in ("read", "try_read", "read_value", "read_str", "is_valid", "write", "write_value"):
         assert f"`fmt.{name}" in README, name
     prose = " ".join(README.split())
-    assert "1,974 cases of 18 files, written to version 3 of the case format" in prose
-    assert "the 165 of octets, the 2 of a lone surrogate" in prose
-    assert "the 184 that write a value, 152 of them under options and 96 refused" in prose
+    assert "5,042 cases of 44 files, written to version 3 of the case format" in prose
+    assert "the 494 of octets, the 8 of a lone surrogate" in prose
+    assert "the 552 that write a value, 456 of them under options and 288 refused" in prose

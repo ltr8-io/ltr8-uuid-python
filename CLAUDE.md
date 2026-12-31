@@ -159,7 +159,7 @@ agreed it. `pyproject.toml` holds the next development version, `1.0.1.dev0`, an
 
 Each is easy to break silently; the test that holds it is named.
 
-- **Every case of the suite is asked, and passes**: 5,042 at the pin, of version 3 of the case
+- **Every case of the suite is asked, and passes**: 5,061 at the pin, of version 3 of the case
   format and of its three formats, `uuid`, `uuid-compact` and `uuid-braced`, every one run and none
   skipped: the 494 of `octets`, the 8 of `lone_surrogates`, the 456 of `write_options` and the 288
   of `write_reasons`. A case of `uuid` is asked of the format of no form, and of `STANDARD`; one of

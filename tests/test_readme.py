@@ -63,6 +63,6 @@ def test_names_every_public_name_and_the_conformance_counts() -> None:
     for name in ("read", "try_read", "read_value", "read_str", "is_valid", "write", "write_value"):
         assert f"`fmt.{name}" in README, name
     prose = " ".join(README.split())
-    assert "5,042 cases of 44 files, written to version 3 of the case format" in prose
+    assert "5,061 cases of 44 files, written to version 3 of the case format" in prose
     assert "the 494 of octets, the 8 of a lone surrogate" in prose
     assert "the 552 that write a value, 456 of them under options and 288 refused" in prose

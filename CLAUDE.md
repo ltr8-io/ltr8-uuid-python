@@ -15,11 +15,11 @@ private:
 reads the text itself, strictly, since `uuid.UUID(text)` takes braces, `urn:uuid:`, no hyphens,
 hyphens anywhere, `0x` and `_`. It answers the variant and the time itself, since the host's
 `variant` answers strings of its own, not the four names of the suite, and its `time` is a number in
-every variant and version. A format reads and writes one of three forms, `HYPHENATED`, `COMPACT` and
-`BRACED`, which its option `form` names; the value and its own `str` are the host's under each.
-Where the host answers rightly the port adds no name, and a test holds the answer: the text, the 16
-octets, the version, the order, equality. A format's write spells the text from the 128 bits itself.
-Every write, check and function of the value reads the bits from the host's own slot,
+every variant and version. A format reads and writes one of three forms, `'hyphenated'`, `'compact'`
+and `'braced'`, which its option `form` names; the value and its own `str` are the host's under
+each. Where the host answers rightly the port adds no name, and a test holds the answer: the text,
+the 16 octets, the version, the order, equality. A format's write spells the text from the 128 bits
+itself. Every write, check and function of the value reads the bits from the host's own slot,
 `UUID.__dict__["int"]`, and makes them a plain `int` by `int.__index__`: `uuid.UUID(int=x)` keeps
 the caller's `x` as it is, and a subclass of `uuid.UUID` may override `int`, so no `__format__`,
 shift, mask or property of the caller's is called. Bits outside 0 to 2\*\*128 - 1 are refused as a
@@ -163,7 +163,7 @@ Each is easy to break silently; the test that holds it is named.
   format and of its three formats, `uuid`, `uuid-compact` and `uuid-braced`, every one run and none
   skipped: the 494 of `octets`, the 8 of `lone_surrogates`, the 456 of `write_options` and the 288
   of `write_reasons`. A case of `uuid` is asked of the format of no form, and of `STANDARD`; one of
-  `uuid-compact` or `uuid-braced` of the format made with the form `COMPACT` or `BRACED`, and of
+  `uuid-compact` or `uuid-braced` of the format made with the form `'compact'` or `'braced'`, and of
   `UuidFormat.COMPACT` or `UuidFormat.BRACED`. The suite's reader
   is `tests/hub/`, the same bytes in every Python port, kept at ltr8-datetime-python, and
   `tests/hub_adapter.py` is this port's adapter of it, the one file that names the library. The
@@ -349,13 +349,14 @@ These are this port's own choices, in Python's idiom.
   so its name is no promise. `pos` and `endpos` are passed by place or by name, and every option by
   keyword.
 - The reasons are the suite's strings, and a constraint is its option's name in upper case. A form
-  is one of three strings spelt as the constraints are, `'HYPHENATED'`, `'COMPACT'` and
-  `'BRACED'`, whose type is `Form`; `fmt.form` answers it.
+  is one of three strings a caller chooses, in lower case, as the values of an option are, where
+  what the library gives back as data is in upper case: `'hyphenated'`, `'compact'` and `'braced'`,
+  whose type is `Form`; `fmt.form` answers it. A name in upper case is no form.
 - A read whose name begins `try_` answers None for every refusal, and only for a refusal: a wrong
   type still raises, and so does a value function that answers None. `is_valid` is true exactly
   where `try_read` answers a UUID. Neither makes an exception: a read answers the 128 bits or None,
   and only the read that raises walks the text for the reason and the index.
-- A list option is unset where it is `None`. The form is a `str` whose default is `'HYPHENATED'`,
+- A list option is unset where it is `None`. The form is a `str` whose default is `'hyphenated'`,
   and `None` is no form. A list of options may be any iterable of `str` or of `int`
   that is no `str` or `bytes`, and a format holds it as a `frozenset`, which `variants` and
   `versions` answer. A variant is made a plain `str` and a version a plain `int` before either is

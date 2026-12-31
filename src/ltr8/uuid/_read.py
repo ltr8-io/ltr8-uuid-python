@@ -235,9 +235,9 @@ HYPHENATED = Shape(
 )
 _BRACES = {0: "opening brace"} | _hyphens(1) | {37: "closing brace"}
 SHAPES: Mapping[str, Shape] = {
-    "HYPHENATED": HYPHENATED,
-    "COMPACT": Shape(32, {}, _compact, _octets_compact, _spelt_compact, {}, "a compact UUID"),
-    "BRACED": Shape(
+    "hyphenated": HYPHENATED,
+    "compact": Shape(32, {}, _compact, _octets_compact, _spelt_compact, {}, "a compact UUID"),
+    "braced": Shape(
         38,
         dict.fromkeys(_hyphens(1), _HYPHEN) | {0: _OPEN, 37: _CLOSE},
         _braced,

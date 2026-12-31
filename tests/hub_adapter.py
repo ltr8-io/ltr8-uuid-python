@@ -105,9 +105,9 @@ def _listing(reasons: tuple[str, ...]) -> Listing:
 # Each format's reasons (The reasons): under ``uuid-compact`` every place holds a digit, and
 # ``SEPARATOR`` never occurs.
 LISTINGS: dict[Form, Listing] = {
-    "HYPHENATED": _listing(("DIGIT", "SEPARATOR", "LENGTH")),
-    "COMPACT": _listing(("DIGIT", "LENGTH")),
-    "BRACED": _listing(("DIGIT", "SEPARATOR", "LENGTH")),
+    "hyphenated": _listing(("DIGIT", "SEPARATOR", "LENGTH")),
+    "compact": _listing(("DIGIT", "LENGTH")),
+    "braced": _listing(("DIGIT", "SEPARATOR", "LENGTH")),
 }
 
 
@@ -251,18 +251,18 @@ def _hidden(case: Case) -> list[str]:
 # The places of a form's text that the variant and the four version bits are read from: the first
 # digit of the fourth group and of the third.
 _FOUND_AT: dict[Form, tuple[int, int]] = {
-    "HYPHENATED": (19, 14),
-    "COMPACT": (16, 12),
-    "BRACED": (20, 15),
+    "hyphenated": (19, 14),
+    "compact": (16, 12),
+    "braced": (20, 15),
 }
 
 
 def _form_text(form: Form, value: UUID) -> str:
     """The form's lower-case text of a value, made of the host's own spellings and not the
     library's: the hyphenated text is its ``str``, and the compact its ``hex``."""
-    if form == "COMPACT":
+    if form == "compact":
         return value.hex
-    if form == "BRACED":
+    if form == "braced":
         return "{" + str(value) + "}"
     return str(value)
 
@@ -363,7 +363,7 @@ def _format(form: Form, standard: str) -> FormatAdapter:
     return FormatAdapter(
         listing=LISTINGS[form],
         factory="UuidFormat",
-        make=_maker(None if form == "HYPHENATED" else form),
+        make=_maker(None if form == "hyphenated" else form),
         refusal_class=_CLASSES,
         reads=READS,
         writes=WRITES,
@@ -401,9 +401,9 @@ ADAPTER = Adapter(
     pin=PIN,
     root=ROOT,
     formats={
-        "uuid": _format("HYPHENATED", "STANDARD"),
-        "uuid-compact": _format("COMPACT", "COMPACT"),
-        "uuid-braced": _format("BRACED", "BRACED"),
+        "uuid": _format("hyphenated", "STANDARD"),
+        "uuid-compact": _format("compact", "COMPACT"),
+        "uuid-braced": _format("braced", "BRACED"),
     },
     # The figures at the pin: the cases judged, and each entry point's questions over them.
     counts=Counts(

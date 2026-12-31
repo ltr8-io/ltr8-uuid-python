@@ -111,7 +111,7 @@ def test_every_function_of_a_uuid_takes_it_by_place_alone() -> None:
 def test_every_option_is_by_keyword() -> None:
     parameters = inspect.signature(UuidFormat).parameters
     assert list(parameters) == ["form", "variants", "versions", "read_refusal", "write_refusal"]
-    assert parameters["form"].default == "HYPHENATED"
+    assert parameters["form"].default == "hyphenated"
     assert all(p.kind is inspect.Parameter.KEYWORD_ONLY for p in parameters.values())
 
 
@@ -237,7 +237,7 @@ def test_every_type_hint_resolves() -> None:
 def test_names_the_values_a_caller_may_meet() -> None:
     assert get_args(library.Reason) == ("DIGIT", "SEPARATOR", "LENGTH")
     assert get_args(library.Constraint) == ("VARIANTS", "VERSIONS")
-    assert get_args(library.Form) == ("HYPHENATED", "COMPACT", "BRACED")
+    assert get_args(library.Form) == ("hyphenated", "compact", "braced")
     assert get_args(library.Variant) == (
         "NCS_COMPATIBLE",
         "IETF",

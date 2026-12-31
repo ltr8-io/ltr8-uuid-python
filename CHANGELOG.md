@@ -47,15 +47,15 @@ What it gains:
   the input.
 - The type `Octets`.
 - The option `form` of `UuidFormat`, which names the one text a format reads and writes:
-  `'HYPHENATED'`, RFC 9562's 36 characters, where it is not given; `'COMPACT'`, the 32 digits with
-  no hyphen; or `'BRACED'`, the 36 characters inside `{` and `}`. A format reads its own form alone,
+  `'hyphenated'`, RFC 9562's 36 characters, where it is not given; `'compact'`, the 32 digits with
+  no hyphen; or `'braced'`, the 36 characters inside `{` and `}`. A format reads its own form alone,
   a digit in either case, and writes it in lower case, of a value, of the two halves and of a text
   as given; each check answers of it. `fmt.form` answers the form in force, `UuidFormat.COMPACT`
   and `UuidFormat.BRACED` are the formats of each other form with no other option, and `Form` is
   the type of the three names. A form that is none of them is a `ValueError` when the format is
-  made, and one that is no `str` a `TypeError`. No reason is added: under `'BRACED'` a character
+  made, and one that is no `str` a `TypeError`. No reason is added: under `'braced'` a character
   other than `{` at index 0 or `}` at 37 is refused for `SEPARATOR`, as one other than a hyphen is,
-  and its closing brace missing for `LENGTH` at 37; under `'COMPACT'` every place holds a digit.
+  and its closing brace missing for `LENGTH` at 37; under `'compact'` every place holds a digit.
   The value is the same `uuid.UUID` under every form, and its `str` is the host's, the hyphenated
   text. The variants and versions are judged as before, once the text is of the form. A caller's
   refusal is handed the format, whose form it can read back, and a refused write of a value the

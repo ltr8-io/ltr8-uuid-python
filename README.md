@@ -88,9 +88,9 @@ except UuidConstraintError as error:
 
 ## The forms
 
-A format reads and writes one form of the text, which its option `form` names: `'HYPHENATED'`, the
-36 characters of the RFC, where it is not given; `'COMPACT'`, the 32 digits with no hyphen; or
-`'BRACED'`, the 36 characters inside `{` and `}`. Each reads a digit in either case and writes
+A format reads and writes one form of the text, which its option `form` names: `'hyphenated'`, the
+36 characters of the RFC, where it is not given; `'compact'`, the 32 digits with no hyphen; or
+`'braced'`, the 36 characters inside `{` and `}`. Each reads a digit in either case and writes
 lower case. `UuidFormat.COMPACT` and `UuidFormat.BRACED` are the formats of each with no other
 option, beside `STANDARD`, and `fmt.form` answers the form in force:
 
@@ -101,7 +101,7 @@ COMPACT.read("017F22E279B07CC398C4DC0C0C07398F") == value  # True
 COMPACT.write(value)  # '017f22e279b07cc398c4dc0c0c07398f'
 BRACED.read("{017f22e2-79b0-7cc3-98c4-dc0c0c07398f}") == value  # True
 BRACED.write(value)  # '{017f22e2-79b0-7cc3-98c4-dc0c0c07398f}'
-UuidFormat(form="BRACED", versions=[7]).form  # 'BRACED'
+UuidFormat(form="braced", versions=[7]).form  # 'braced'
 str(BRACED.read(BRACED.write(value)))  # '017f22e2-79b0-7cc3-98c4-dc0c0c07398f'
 ```
 
@@ -125,9 +125,9 @@ refusal(BRACED, "{017f22e2-79b0-7cc3-98c4-dc0c0c07398f0}")[:2]  # ('SEPARATOR', 
 A brace missing at the end is refused for the length, at 37, as any shorter text whose every
 character is in place is; another character in its place is refused for the separator.
 
-A form that is none of the three is a `ValueError` when the format is made, and one that is no
-`str` a `TypeError`. The value read is the same `uuid.UUID` under every form, and its own `str` is
-the standard library's, the hyphenated text.
+A form that is none of the three, the names in upper case among them, is a `ValueError` when the
+format is made, and one that is no `str` a `TypeError`. The value read is the same `uuid.UUID`
+under every form, and its own `str` is the standard library's, the hyphenated text.
 
 ## The public surface
 
@@ -138,7 +138,7 @@ Everything is in `ltr8.uuid`. A UUID is a `uuid.UUID`, and a text is a `str` or 
 | -------------------------------------------------- | -------------------------------------------------------------- |
 | The format of a form, some variants and versions   | `UuidFormat(form=…, variants=…, versions=…, read_refusal=…, write_refusal=…)`; `form`, `variants`, `versions` |
 | The formats of no option but the form              | `UuidFormat.STANDARD`, equal to `UuidFormat()`; `UuidFormat.COMPACT`, `UuidFormat.BRACED` |
-| The three forms                                    | `Form`: `'HYPHENATED'`, `'COMPACT'`, `'BRACED'`                |
+| The three forms                                    | `Form`: `'hyphenated'`, `'compact'`, `'braced'`                |
 | Read a UUID, and raise a refusal                   | `fmt.read(text, /, pos=0, endpos=sys.maxsize)`                 |
 | Read it, with `None` in place of a refusal         | `fmt.try_read`                                                 |
 | Read its two halves into a value of your own       | `fmt.read_value(text, value, /, pos=0, endpos=sys.maxsize)`, `fmt.try_read_value` |
@@ -340,7 +340,7 @@ cases of 44 files, written to version 3 of the case format, of its three formats
 `uuid-compact` and `uuid-braced`. The port lacks no capability, and runs every case: the 494 of
 octets, the 8 of a lone surrogate, which a `str` holds, and the 552 that write a value, 456 of them
 under options and 288 refused. A case of `uuid` is asked of the format of no form, and one of
-`uuid-compact` or `uuid-braced` of the format made with the form `'COMPACT'` or `'BRACED'`. Each
+`uuid-compact` or `uuid-braced` of the format made with the form `'compact'` or `'braced'`. Each
 case is asked of the format made of its options, or of none and of `STANDARD`, `COMPACT` or
 `BRACED` where it has none, and of one made with the reader's own
 refusals, through every read: to a UUID, through a value function of its halves, and of the text

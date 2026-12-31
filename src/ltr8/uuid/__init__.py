@@ -4,7 +4,7 @@ Reads and writes the text of a UUID strictly, in one of three forms, and says wh
 A UUID is the standard library's ``uuid.UUID``, which this library does not wrap. A
 ``UuidFormat`` reads one form and nothing else: by default RFC 9562's 36 characters, groups of 8,
 4, 4, 4 and 12 hexadecimal digits separated by hyphens; the 32 digits alone, of the form
-``'COMPACT'``; or the 36 characters inside ``{`` and ``}``, of the form ``'BRACED'``.
+``'compact'``; or the 36 characters inside ``{`` and ``}``, of the form ``'braced'``.
 ``uuid.UUID`` takes all three, ``urn:uuid:`` and hyphens anywhere. A format writes a UUID back as
 its form's text in lower case, under the same options: the variants and versions it admits.
 ``UuidFormat.STANDARD`` is the format of no option, and ``UuidFormat.COMPACT`` and

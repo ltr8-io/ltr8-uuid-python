@@ -20,20 +20,20 @@ from tests import STANDARD
 
 V1 = "c232ab00-9414-11ec-b3c8-9f6bdeced846"
 VALUE = UUID(V1)
-FORMS: tuple[Form, ...] = ("HYPHENATED", "COMPACT", "BRACED")
+FORMS: tuple[Form, ...] = ("hyphenated", "compact", "braced")
 TEXTS: dict[Form, str] = {
-    "HYPHENATED": V1,
-    "COMPACT": V1.replace("-", ""),
-    "BRACED": "{" + V1 + "}",
+    "hyphenated": V1,
+    "compact": V1.replace("-", ""),
+    "braced": "{" + V1 + "}",
 }
-LENGTHS: dict[Form, int] = {"HYPHENATED": 36, "COMPACT": 32, "BRACED": 38}
+LENGTHS: dict[Form, int] = {"hyphenated": 36, "compact": 32, "braced": 38}
 # A place of a digit in each form, and the first place of the fourth group's first digit, from
 # which a digit's fault is the same fault of the same digit.
-FIRST_DIGIT: dict[Form, int] = {"HYPHENATED": 0, "COMPACT": 0, "BRACED": 1}
+FIRST_DIGIT: dict[Form, int] = {"hyphenated": 0, "compact": 0, "braced": 1}
 NOUNS: dict[Form, str] = {
-    "HYPHENATED": "a UUID",
-    "COMPACT": "a compact UUID",
-    "BRACED": "a braced UUID",
+    "hyphenated": "a UUID",
+    "compact": "a compact UUID",
+    "braced": "a braced UUID",
 }
 
 
@@ -47,10 +47,10 @@ def _refusal(fmt: UuidFormat, text: str | bytes, *arguments: int) -> tuple[str, 
 
 
 def test_the_accessor_answers_the_form_in_force() -> None:
-    assert STANDARD.form == "HYPHENATED"
-    assert UuidFormat().form == "HYPHENATED"
-    assert UuidFormat.COMPACT.form == "COMPACT"
-    assert UuidFormat.BRACED.form == "BRACED"
+    assert STANDARD.form == "hyphenated"
+    assert UuidFormat().form == "hyphenated"
+    assert UuidFormat.COMPACT.form == "compact"
+    assert UuidFormat.BRACED.form == "braced"
     for form in FORMS:
         assert UuidFormat(form=form).form == form
         assert UuidFormat(form=form, variants=["IETF"], versions=[1]).form == form
@@ -58,14 +58,25 @@ def test_the_accessor_answers_the_form_in_force() -> None:
 
 
 @pytest.mark.parametrize(
-    "wrong", ["", "hyphenated", "Compact", "braced", "SIMPLE", "URN", "HYPHENATED ", "X" * 100_000]
+    "wrong",
+    [
+        "",
+        "HYPHENATED",
+        "COMPACT",
+        "BRACED",
+        "Compact",
+        "simple",
+        "urn",
+        "hyphenated ",
+        "x" * 100_000,
+    ],
 )
 def test_a_str_that_is_no_form_is_a_value_error_at_the_making(wrong: str) -> None:
-    with pytest.raises(ValueError, match=r"^form is one of HYPHENATED, COMPACT, BRACED$"):
+    with pytest.raises(ValueError, match=r"^form is one of hyphenated, compact, braced$"):
         UuidFormat(form=wrong)  # type: ignore[arg-type]
 
 
-@pytest.mark.parametrize("wrong", [None, 1, b"COMPACT", bytearray(b"BRACED"), ["COMPACT"], True])
+@pytest.mark.parametrize("wrong", [None, 1, b"compact", bytearray(b"braced"), ["compact"], True])
 def test_a_form_that_is_no_str_is_a_type_error_at_the_making(wrong: Any) -> None:
     with pytest.raises(TypeError, match=r"^form must be a str, not "):
         UuidFormat(form=wrong)
@@ -79,14 +90,14 @@ def test_a_form_is_judged_as_the_plain_str_it_is_and_held_as_the_librarys_own() 
             return True
 
         def __hash__(self) -> int:
-            return hash("COMPACT")
+            return hash("compact")
 
         def __str__(self) -> str:
-            return "COMPACT"
+            return "compact"
 
     with pytest.raises(ValueError, match=r"^form is one of"):
         UuidFormat(form=Lying("nothing"))  # type: ignore[arg-type]
-    given = Lying("BRACED")
+    given = Lying("braced")
     fmt = UuidFormat(form=given)  # type: ignore[arg-type]
     held: object = fmt.form
     assert type(held) is str
@@ -95,20 +106,20 @@ def test_a_form_is_judged_as_the_plain_str_it_is_and_held_as_the_librarys_own() 
 
 
 def test_the_format_of_no_option_is_the_hyphenated_form() -> None:
-    hyphenated = UuidFormat(form="HYPHENATED")
+    hyphenated = UuidFormat(form="hyphenated")
     assert UuidFormat() == hyphenated == STANDARD
     assert hash(UuidFormat()) == hash(hyphenated) == hash(STANDARD)
     assert repr(hyphenated) == "UuidFormat()"
-    assert UuidFormat(form="COMPACT") == UuidFormat.COMPACT
-    assert UuidFormat(form="BRACED") == UuidFormat.BRACED
+    assert UuidFormat(form="compact") == UuidFormat.COMPACT
+    assert UuidFormat(form="braced") == UuidFormat.BRACED
     assert len({STANDARD, UuidFormat.COMPACT, UuidFormat.BRACED}) == 3
-    assert UuidFormat(form="COMPACT", versions=[1]) != UuidFormat(versions=[1])
-    assert repr(UuidFormat.COMPACT) == "UuidFormat(form='COMPACT')"
+    assert UuidFormat(form="compact", versions=[1]) != UuidFormat(versions=[1])
+    assert repr(UuidFormat.COMPACT) == "UuidFormat(form='compact')"
     assert (
-        repr(UuidFormat(form="BRACED", versions=[1])) == "UuidFormat(form='BRACED', versions=[1])"
+        repr(UuidFormat(form="braced", versions=[1])) == "UuidFormat(form='braced', versions=[1])"
     )
     # The text and the octets of the hyphenated form answer the same of both.
-    for text in (V1, V1.upper(), V1[:20], TEXTS["COMPACT"], TEXTS["BRACED"], V1 + "0"):
+    for text in (V1, V1.upper(), V1[:20], TEXTS["compact"], TEXTS["braced"], V1 + "0"):
         for given in (text, text.encode()):
             assert hyphenated.try_read(given) == STANDARD.try_read(given)
             assert hyphenated.is_valid(given) == STANDARD.is_valid(given)
@@ -123,11 +134,11 @@ def test_a_form_pickles_copies_and_is_made_again_from_what_it_answers(
     for again in (pickle.loads(pickle.dumps(fmt, protocol)), copy.copy(fmt), copy.deepcopy(fmt)):
         assert again == fmt
         assert again.form == form
-    shown = "" if form == "HYPHENATED" else f"form={form!r}, "
+    shown = "" if form == "hyphenated" else f"form={form!r}, "
     assert repr(fmt) == f"UuidFormat({shown}versions=[1, 7])"
     assert UuidFormat(form=fmt.form, versions=fmt.versions) == fmt
     with pytest.raises(AttributeError):
-        fmt._form = "COMPACT"
+        fmt._form = "compact"
 
 
 # The reads and the writes of each form.
@@ -162,19 +173,19 @@ def test_a_value_s_own_text_is_the_hosts_under_every_form(form: Form) -> None:
     assert type(value) is UUID
     assert str(value) == V1
     assert repr(value) == f"UUID('{V1}')"
-    assert value.hex == TEXTS["COMPACT"]
+    assert value.hex == TEXTS["compact"]
     assert value == VALUE
     assert hash(value) == hash(VALUE)
 
 
-@pytest.mark.parametrize("form", ["COMPACT", "BRACED"])
+@pytest.mark.parametrize("form", ["compact", "braced"])
 def test_a_digit_is_one_of_ascii_in_every_script(form: Form) -> None:
     # Every code point there is, at the form's first digit and at its last. What ``int(c, 16)``,
     # ``str.isdigit`` and ``\d`` take beyond ASCII is none of them.
     fmt = UuidFormat(form=form)
     text = TEXTS[form]
     first = FIRST_DIGIT[form]
-    last = first + 31 + (4 if form == "BRACED" else 0)
+    last = first + 31 + (4 if form == "braced" else 0)
     accepted = set()
     for code_point in range(0x110000):
         character = chr(code_point)
@@ -186,7 +197,7 @@ def test_a_digit_is_one_of_ascii_in_every_script(form: Form) -> None:
     assert accepted == set(string.hexdigits)
 
 
-@pytest.mark.parametrize("form", ["COMPACT", "BRACED"])
+@pytest.mark.parametrize("form", ["compact", "braced"])
 @pytest.mark.parametrize("before", ["+", "-", "_", " ", "\t", "0x", "0X", "\U00000661"])
 def test_no_sign_underscore_space_prefix_or_digit_of_another_script_is_read(
     form: Form, before: str
@@ -212,53 +223,53 @@ def test_no_sign_underscore_space_prefix_or_digit_of_another_script_is_read(
 @pytest.mark.parametrize(
     ("form", "text", "reason", "index", "message"),
     [
-        ("COMPACT", V1, "DIGIT", 8, "no hexadecimal digit at index 8"),
-        ("COMPACT", TEXTS["BRACED"], "DIGIT", 0, "no hexadecimal digit at index 0"),
+        ("compact", V1, "DIGIT", 8, "no hexadecimal digit at index 8"),
+        ("compact", TEXTS["braced"], "DIGIT", 0, "no hexadecimal digit at index 0"),
         (
-            "COMPACT",
-            TEXTS["COMPACT"][:31],
+            "compact",
+            TEXTS["compact"][:31],
             "LENGTH",
             31,
             "the text has 31 characters, and ends at index 31, before the 32 of a compact UUID",
         ),
         (
-            "COMPACT",
-            TEXTS["COMPACT"] + "-",
+            "compact",
+            TEXTS["compact"] + "-",
             "LENGTH",
             32,
             "the text has 33 characters, and goes on past the 32 of a compact UUID, at index 32",
         ),
-        ("BRACED", V1, "SEPARATOR", 0, "no opening brace at index 0"),
-        ("BRACED", TEXTS["COMPACT"], "SEPARATOR", 0, "no opening brace at index 0"),
-        ("BRACED", "urn:uuid:" + V1, "SEPARATOR", 0, "no opening brace at index 0"),
+        ("braced", V1, "SEPARATOR", 0, "no opening brace at index 0"),
+        ("braced", TEXTS["compact"], "SEPARATOR", 0, "no opening brace at index 0"),
+        ("braced", "urn:uuid:" + V1, "SEPARATOR", 0, "no opening brace at index 0"),
         (
-            "BRACED",
+            "braced",
             "{" + V1,
             "LENGTH",
             37,
             "the text has 37 characters, and ends at index 37, before the 38 of a braced UUID",
         ),
-        ("BRACED", "{" + V1 + ")", "SEPARATOR", 37, "no closing brace at index 37"),
-        ("BRACED", "{" + V1 + "0}", "SEPARATOR", 37, "no closing brace at index 37"),
-        ("BRACED", "{" + V1[:-1] + "}", "DIGIT", 36, "no hexadecimal digit at index 36"),
+        ("braced", "{" + V1 + ")", "SEPARATOR", 37, "no closing brace at index 37"),
+        ("braced", "{" + V1 + "0}", "SEPARATOR", 37, "no closing brace at index 37"),
+        ("braced", "{" + V1[:-1] + "}", "DIGIT", 36, "no hexadecimal digit at index 36"),
         (
-            "BRACED",
+            "braced",
             "{" + V1[:4] + "{" + V1[5:] + "}",
             "DIGIT",
             5,
             "no hexadecimal digit at index 5",
         ),
-        ("BRACED", "{" + V1[:8] + "{" + V1[9:] + "}", "SEPARATOR", 9, "no hyphen at index 9"),
-        ("BRACED", "{" + V1[:8] + "}" + V1[9:] + "}", "SEPARATOR", 9, "no hyphen at index 9"),
+        ("braced", "{" + V1[:8] + "{" + V1[9:] + "}", "SEPARATOR", 9, "no hyphen at index 9"),
+        ("braced", "{" + V1[:8] + "}" + V1[9:] + "}", "SEPARATOR", 9, "no hyphen at index 9"),
         (
-            "BRACED",
+            "braced",
             "{" + V1 + "}}",
             "LENGTH",
             38,
             "the text has 39 characters, and goes on past the 38 of a braced UUID, at index 38",
         ),
-        ("HYPHENATED", "{" + V1 + "}", "DIGIT", 0, "no hexadecimal digit at index 0"),
-        ("HYPHENATED", TEXTS["COMPACT"], "SEPARATOR", 8, "no hyphen at index 8"),
+        ("hyphenated", "{" + V1 + "}", "DIGIT", 0, "no hexadecimal digit at index 0"),
+        ("hyphenated", TEXTS["compact"], "SEPARATOR", 8, "no hyphen at index 8"),
     ],
 )
 def test_each_form_refuses_with_the_reason_the_index_and_the_message(
@@ -435,7 +446,7 @@ class _Watched(str):
         return super().__getitem__(key)
 
 
-@pytest.mark.parametrize("form", ["COMPACT", "BRACED"])
+@pytest.mark.parametrize("form", ["compact", "braced"])
 def test_looks_at_the_forms_length_and_no_more_of_a_text_it_refuses(form: Form) -> None:
     fmt = UuidFormat(form=form)
     text = TEXTS[form]
@@ -455,7 +466,7 @@ def test_looks_at_the_forms_length_and_no_more_of_a_text_it_refuses(form: Form) 
     assert LOG == []
 
 
-@pytest.mark.parametrize("form", ["COMPACT", "BRACED"])
+@pytest.mark.parametrize("form", ["compact", "braced"])
 def test_costs_the_same_in_a_very_large_text(form: Form) -> None:
     fmt = UuidFormat(form=form)
     text = TEXTS[form]
@@ -489,7 +500,7 @@ def test_costs_the_same_in_a_very_large_text(form: Form) -> None:
     assert peak < 200_000
 
 
-@pytest.mark.parametrize("form", ["COMPACT", "BRACED"])
+@pytest.mark.parametrize("form", ["compact", "braced"])
 def test_octets_cost_the_same_however_many_are_refused(form: Form) -> None:
     fmt = UuidFormat(form=form)
     text = TEXTS[form].encode()
@@ -510,7 +521,7 @@ def test_octets_cost_the_same_however_many_are_refused(form: Form) -> None:
     assert within < 10 * alone + 0.0001
 
 
-@pytest.mark.parametrize("form", ["COMPACT", "BRACED"])
+@pytest.mark.parametrize("form", ["compact", "braced"])
 def test_copies_nothing_of_the_rest(form: Form) -> None:
     fmt = UuidFormat(form=form)
     text = TEXTS[form]
@@ -529,7 +540,7 @@ def test_copies_nothing_of_the_rest(form: Form) -> None:
     assert peak < 20_000
 
 
-@pytest.mark.parametrize("form", ["COMPACT", "BRACED"])
+@pytest.mark.parametrize("form", ["compact", "braced"])
 def test_a_form_allocates_no_more_than_the_hyphenated_form(form: Form) -> None:
     # The peak of one read, check and write, each against the same of the hyphenated form; a
     # braced text is two characters longer, and a write of it two octets more.
@@ -559,4 +570,4 @@ def test_a_form_allocates_no_more_than_the_hyphenated_form(form: Form) -> None:
         assert peak(mine) <= peak(theirs)
     # A write answers the form's text, whose two braces are two more octets of the one string.
     written = peak(lambda: fmt.write(VALUE)) - peak(lambda: STANDARD.write(VALUE))
-    assert written <= (8 if form == "BRACED" else 0)
+    assert written <= (8 if form == "braced" else 0)

@@ -25,7 +25,7 @@ from ._read import (
 T = TypeVar("T")
 
 # A minor version may add a form; a caller that matches every form keeps a default arm.
-Form: TypeAlias = Literal["HYPHENATED", "COMPACT", "BRACED"]
+Form: TypeAlias = Literal["hyphenated", "compact", "braced"]
 
 _END = sys.maxsize
 _VARIANTS: tuple[Variant, ...] = get_args(Variant)
@@ -133,17 +133,17 @@ class UuidFormat:
 
     The form is one of three texts of the one value, each of one length:
 
-    ============== ====== ========================================
-    Form           Length Example
-    ============== ====== ========================================
-    ``HYPHENATED`` 36     ``f81d4fae-7dec-11d0-a765-00a0c91e6bf6``
-    ``COMPACT``    32     ``f81d4fae7dec11d0a76500a0c91e6bf6``
-    ``BRACED``     38     ``{f81d4fae-7dec-11d0-a765-00a0c91e6bf6}``
-    ============== ====== ========================================
+    ================ ====== ==========================================
+    Form             Length Example
+    ================ ====== ==========================================
+    ``'hyphenated'`` 36     ``f81d4fae-7dec-11d0-a765-00a0c91e6bf6``
+    ``'compact'``    32     ``f81d4fae7dec11d0a76500a0c91e6bf6``
+    ``'braced'``     38     ``{f81d4fae-7dec-11d0-a765-00a0c91e6bf6}``
+    ================ ====== ==========================================
 
-    ``'HYPHENATED'``, the default, is RFC 9562's text: groups of 8, 4, 4, 4 and 12 hexadecimal
-    digits, separated by single hyphens. ``'COMPACT'`` is its 32 digits with no hyphen, and
-    ``'BRACED'`` its 36 characters inside ``{`` and ``}``. A format reads its own form alone and
+    ``'hyphenated'``, the default, is RFC 9562's text: groups of 8, 4, 4, 4 and 12 hexadecimal
+    digits, separated by single hyphens. ``'compact'`` is its 32 digits with no hyphen, and
+    ``'braced'`` its 36 characters inside ``{`` and ``}``. A format reads its own form alone and
     writes its own form alone. A digit is read in either case. Nothing else is read: no text of
     another form, no ``urn:uuid:``, no space around it, and no digit of another script. Each
     character is judged from the first, before the length, and a refusal names the first out of
@@ -174,7 +174,7 @@ class UuidFormat:
     ``'IETF'``: neither makes a format.
 
     Args:
-        form: ``'HYPHENATED'``, ``'COMPACT'`` or ``'BRACED'``: ``'HYPHENATED'`` where it is not
+        form: ``'hyphenated'``, ``'compact'`` or ``'braced'``: ``'hyphenated'`` where it is not
             given.
         variants: The variants admitted, of ``'NCS_COMPATIBLE'``, ``'IETF'``,
             ``'MICROSOFT_COMPATIBLE'`` and ``'RESERVED_FUTURE'``, or None for any.
@@ -290,7 +290,7 @@ class UuidFormat:
     def __init__(
         self,
         *,
-        form: Form = "HYPHENATED",
+        form: Form = "hyphenated",
         variants: Iterable[Variant] | None = None,
         versions: Iterable[int] | None = None,
         read_refusal: ReadRefusal | None = None,
@@ -319,7 +319,7 @@ class UuidFormat:
 
     @property
     def form(self) -> Form:
-        """The form read and written, ``'HYPHENATED'``, ``'COMPACT'`` or ``'BRACED'``."""
+        """The form read and written, ``'hyphenated'``, ``'compact'`` or ``'braced'``."""
         return self._form
 
     @property
@@ -529,7 +529,7 @@ class UuidFormat:
 
     def _given(self) -> dict[str, Any]:
         given: dict[str, Any] = {}
-        if self._form != "HYPHENATED":
+        if self._form != "hyphenated":
             given["form"] = self._form
         if self._variants is not None:
             given["variants"] = sorted(self._variants)
@@ -727,5 +727,5 @@ _WRITE = _LibraryWriteRefusal()
 UuidFormat.DEFAULT_READ_REFUSAL = _READ
 UuidFormat.DEFAULT_WRITE_REFUSAL = _WRITE
 UuidFormat.STANDARD = UuidFormat()
-UuidFormat.COMPACT = UuidFormat(form="COMPACT")
-UuidFormat.BRACED = UuidFormat(form="BRACED")
+UuidFormat.COMPACT = UuidFormat(form="compact")
+UuidFormat.BRACED = UuidFormat(form="braced")

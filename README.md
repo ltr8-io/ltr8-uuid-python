@@ -335,7 +335,7 @@ except ValueError as error:
 
 ## Conformance
 
-The tests read the project's conformance suite at the hub commit that `SUITE_PIN` names: 5,042
+The tests read the project's conformance suite at the hub commit that `SUITE_PIN` names: 5,061
 cases of 44 files, written to version 3 of the case format, of its three formats, `uuid`,
 `uuid-compact` and `uuid-braced`. The port lacks no capability, and runs every case: the 494 of
 octets, the 8 of a lone surrogate, which a `str` holds, and the 552 that write a value, 456 of them

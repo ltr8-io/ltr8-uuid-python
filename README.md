@@ -1,16 +1,18 @@
 # ltr8-uuid
 
-`ltr8-uuid` reads the text of a UUID, [RFC 9562](https://www.rfc-editor.org/rfc/rfc9562)'s one form,
-strictly, writes it back, and says what its bits mean: its variant, its version, and the time that
-a version 1, 6 or 7 carries. It makes no UUID, of any version.
+`ltr8-uuid` reads the text of a UUID strictly, in [RFC 9562](https://www.rfc-editor.org/rfc/rfc9562)'s
+form or in the compact or the braced form, writes it back, and says what its bits mean: its
+variant, its version, and the time that a version 1, 6 or 7 carries. It makes no UUID, of any
+version.
 
 A UUID is Python's own `uuid.UUID`. This library defines no type for one, and gives back the
 standard library's, so what you read goes anywhere that takes a `uuid.UUID`.
 
 Python's `uuid.UUID(text)` reads more than the RFC does: braces, a `urn:uuid:` prefix, 32 digits
 with no hyphens, hyphens anywhere, a `0x` prefix and a `_` among the digits. It is no way to ask
-whether a text is a UUID. This library reads the 36 characters of the RFC and nothing else, says
-why and where it refuses a text, and answers the variant and the time as the RFC lays them out.
+whether a text is a UUID. This library reads the one form a format names, the 36 characters of the
+RFC unless it names another, and nothing else, says why and where it refuses a text, and answers
+the variant and the time as the RFC lays them out.
 
 It is the Python port of the ltr8-uuid project, whose hub is
 [ltr8-io/ltr8-uuid](https://github.com/ltr8-io/ltr8-uuid). Every port reads and refuses alike, by
@@ -84,6 +86,49 @@ except UuidConstraintError as error:
     error.constraint  # 'VARIANTS'
 ```
 
+## The forms
+
+A format reads and writes one form of the text, which its option `form` names: `'HYPHENATED'`, the
+36 characters of the RFC, where it is not given; `'COMPACT'`, the 32 digits with no hyphen; or
+`'BRACED'`, the 36 characters inside `{` and `}`. Each reads a digit in either case and writes
+lower case. `UuidFormat.COMPACT` and `UuidFormat.BRACED` are the formats of each with no other
+option, beside `STANDARD`, and `fmt.form` answers the form in force:
+
+```python
+COMPACT = UuidFormat.COMPACT
+BRACED = UuidFormat.BRACED
+COMPACT.read("017F22E279B07CC398C4DC0C0C07398F") == value  # True
+COMPACT.write(value)  # '017f22e279b07cc398c4dc0c0c07398f'
+BRACED.read("{017f22e2-79b0-7cc3-98c4-dc0c0c07398f}") == value  # True
+BRACED.write(value)  # '{017f22e2-79b0-7cc3-98c4-dc0c0c07398f}'
+UuidFormat(form="BRACED", versions=[7]).form  # 'BRACED'
+str(BRACED.read(BRACED.write(value)))  # '017f22e2-79b0-7cc3-98c4-dc0c0c07398f'
+```
+
+A format reads its own form alone, and refuses each other as any text out of place is refused:
+
+```python
+def refusal(fmt, text):
+    try:
+        fmt.read(text)
+    except UuidSyntaxError as error:
+        return error.reason, error.index, str(error)
+
+
+refusal(STANDARD, "017f22e279b07cc398c4dc0c0c07398f")  # ('SEPARATOR', 8, 'no hyphen at index 8')
+refusal(COMPACT, "017f22e2-79b0-7cc3-98c4-dc0c0c07398f")[:2]  # ('DIGIT', 8)
+refusal(BRACED, "017f22e2-79b0-7cc3-98c4-dc0c0c07398f")[2]  # 'no opening brace at index 0'
+refusal(BRACED, "{017f22e2-79b0-7cc3-98c4-dc0c0c07398f")[:2]  # ('LENGTH', 37)
+refusal(BRACED, "{017f22e2-79b0-7cc3-98c4-dc0c0c07398f0}")[:2]  # ('SEPARATOR', 37)
+```
+
+A brace missing at the end is refused for the length, at 37, as any shorter text whose every
+character is in place is; another character in its place is refused for the separator.
+
+A form that is none of the three is a `ValueError` when the format is made, and one that is no
+`str` a `TypeError`. The value read is the same `uuid.UUID` under every form, and its own `str` is
+the standard library's, the hyphenated text.
+
 ## The public surface
 
 Everything is in `ltr8.uuid`. A UUID is a `uuid.UUID`, and a text is a `str` or its octets,
@@ -91,14 +136,15 @@ Everything is in `ltr8.uuid`. A UUID is a `uuid.UUID`, and a text is a `str` or 
 
 | Task                                               | Name                                                           |
 | -------------------------------------------------- | -------------------------------------------------------------- |
-| The format of some variants and versions           | `UuidFormat(variants=…, versions=…, read_refusal=…, write_refusal=…)`; `variants`, `versions` |
-| The format of no option                            | `UuidFormat.STANDARD`, equal to `UuidFormat()`                 |
+| The format of a form, some variants and versions   | `UuidFormat(form=…, variants=…, versions=…, read_refusal=…, write_refusal=…)`; `form`, `variants`, `versions` |
+| The formats of no option but the form              | `UuidFormat.STANDARD`, equal to `UuidFormat()`; `UuidFormat.COMPACT`, `UuidFormat.BRACED` |
+| The three forms                                    | `Form`: `'HYPHENATED'`, `'COMPACT'`, `'BRACED'`                |
 | Read a UUID, and raise a refusal                   | `fmt.read(text, /, pos=0, endpos=sys.maxsize)`                 |
 | Read it, with `None` in place of a refusal         | `fmt.try_read`                                                 |
 | Read its two halves into a value of your own       | `fmt.read_value(text, value, /, pos=0, endpos=sys.maxsize)`, `fmt.try_read_value` |
 | Read the text as it was given, judged as a UUID    | `fmt.read_str`, `fmt.try_read_str`                             |
 | Whether a text is a UUID the format reads          | `fmt.is_valid`                                                 |
-| Write a UUID, in lower case                        | `fmt.write(value)`, a `str`                                    |
+| Write a UUID, in the form, in lower case           | `fmt.write(value)`, a `str`                                    |
 | Write the UUID of two halves                       | `fmt.write_value(most, least)`, a `str`                        |
 | Write a text as it is given, where it is read      | `fmt.write_str(text)`                                          |
 | Whether a write would write                        | `fmt.is_writable(value)`, `fmt.is_writable_value(most, least)`, `fmt.is_writable_str(text)` |
@@ -109,13 +155,13 @@ Everything is in `ltr8.uuid`. A UUID is a `uuid.UUID`, and a text is a `str` or 
 | The time, exactly, in nanoseconds from 1970        | `uuid_unix_nanos(value)`, an `int` or `None`                   |
 | The all-zero and the all-one UUIDs                 | `NIL`, `MAX`                                                   |
 | A refusal of a text, and of a UUID                 | `UuidSyntaxError`: `reason`, `index`; `UuidConstraintError`: `constraint`; each a `UuidParserError` |
-| The types of those names, to annotate with         | `Reason`, `Constraint`, `Variant`, `Octets`                    |
+| The types of those names, to annotate with         | `Reason`, `Constraint`, `Variant`, `Form`, `Octets`            |
 
 What the standard library answers rightly, and this library adds nothing to:
 
 | Task                                          | Name                                                       |
 | --------------------------------------------- | ---------------------------------------------------------- |
-| The text, in lower case                       | `str(value)`, the same text `fmt.write` writes             |
+| The text, in lower case                       | `str(value)`, the hyphenated text, which `STANDARD.write` writes, under every form |
 | The 16 octets, and a UUID from them           | `value.bytes`, `uuid.UUID(bytes=octets)`, which refuses 15 and 17 |
 | The version, 0 to 15, in the IETF variant     | `value.version`, `None` in any other variant               |
 | The order, by the octets as unsigned numbers  | `<` and `sorted`                                           |
@@ -123,8 +169,8 @@ What the standard library answers rightly, and this library adds nothing to:
 
 A format is immutable, hashable and equal to another of the same options and refusals, and it
 pickles where its refusals do; the library's do. Make one, keep it, and share it between threads.
-Every option is passed by keyword, and a format made again from its `variants` and `versions` is
-equal to it.
+Every option is passed by keyword, and a format made again from its `form`, `variants` and
+`versions` is equal to it.
 
 ### The calls of 1.0.0, and those that take their place
 
@@ -179,27 +225,34 @@ except ValueError as error:
 
 ## Rules a newcomer meets
 
-- **The text is exactly 36 characters**: groups of 8, 4, 4, 4 and 12 hexadecimal digits separated by
-  single hyphens, the digits in either case. A digit is ASCII `0` to `9`, `a` to `f` or `A` to `F`:
-  a digit of another script, which `int(text, 16)` takes, is refused. A space before or after, or a
-  newline after, is refused.
+- **The text is exactly of its form's length**: 36 characters of the hyphenated form, groups of 8,
+  4, 4, 4 and 12 hexadecimal digits separated by single hyphens; 32 of the compact, the digits
+  alone; and 38 of the braced, the 36 inside `{` and `}`. The digits are in either case. A digit is
+  ASCII `0` to `9`, `a` to `f` or `A` to `F`: a digit of another script, which `int(text, 16)`
+  takes, is refused, and so are the sign, the `_`, the space and the `0x` it takes. A space before
+  or after, or a newline after, is refused.
 - **The characters are judged before the length**, from the first, and a text is refused at the
-  first one out of place. So `1-2-3-4-5` is refused for a digit at index 1, and a text that begins
-  with a brace or with `urn:uuid:` for a digit at index 0. A hyphen where a digit belongs is refused
-  for the digit, and anything but a hyphen at index 8, 13, 18 or 23 for the separator. The length is
-  the last reason, `LENGTH`, and its index is where a shorter text ends, or 36, the 37th character,
-  of a longer one. Every character before an index is ASCII.
+  first one out of place. So under the hyphenated form `1-2-3-4-5` is refused for a digit at index
+  1, and a text that begins with a brace or with `urn:uuid:` for a digit at index 0. A hyphen or a
+  brace where a digit belongs is refused for the digit, `DIGIT`. Anything but the form's own
+  character where a digit does not belong is refused for the separator, `SEPARATOR`: other than a
+  hyphen at 8, 13, 18 or 23 of the hyphenated form, and other than `{` at 0, a hyphen at 9, 14, 19
+  or 24, or `}` at 37 of the braced. Every place of the compact form holds a digit, and it never
+  refuses for the separator. The length is the last reason, `LENGTH`, and its index is where a
+  shorter text ends, or the form's length, 36, 32 or 38, of a longer one. So a braced text whose
+  closing brace is missing is refused for `LENGTH` at 37. Every character before an index is
+  ASCII.
 - **The reasons are three**: `DIGIT`, `SEPARATOR` and `LENGTH`. A constraint is the name of its
   option in upper case: `VARIANTS` or `VERSIONS`. The reason, the index and the constraint are the
   same in every port, and a message is this port's own. A minor version may add a reason or a
   constraint; a caller that matches every one keeps a default arm.
 - **A text is a `str` or its octets**: `bytes`, a `bytearray` or a `memoryview` of bytes, read in
   place as ASCII. An index counts the code points of a `str` and the octets of octets. Each octet is
-  judged alone, and one beyond ASCII is never a digit nor a hyphen, whether it begins a character of
-  UTF-8, continues one or does neither. A text that holds a lone surrogate is refused, as any other
-  character that is no digit is. Another type is a `TypeError`. A released `memoryview` is the
-  host's `ValueError`, from a quiet read and a check too: a caller's fault, as a wrong type is, and
-  no refusal.
+  judged alone, and one beyond ASCII is never a digit, a hyphen nor a brace, whether it begins a
+  character of UTF-8, continues one or does neither. A text that holds a lone surrogate is refused,
+  as any other character that is no digit is. Another type is a `TypeError`. A released
+  `memoryview` is the host's `ValueError`, from a quiet read and a check too: a caller's fault, as
+  a wrong type is, and no refusal.
 - **What a text is, is told by its own type**, and not by what its `__class__` claims. A subclass of
   `str`, `bytes` or `bytearray` is read as the built-in it is, through `str`'s own methods or the
   built-in's own buffer, and none of its methods is called: from Python 3.12 a class may give
@@ -210,8 +263,8 @@ except ValueError as error:
   it would.
 - **A read takes a part of a larger text**, by `pos` and `endpos`, as `re.Pattern.match` does, but
   that an index too large to hold is held to the text, where `re` raises an `OverflowError`. It
-  copies none of the rest and looks at no more than 36 characters of it. The whole part has to be a
-  UUID, and an index counts from the start of the text:
+  copies none of the rest and looks at no more of it than the form's length. The whole part has to
+  be a UUID, and an index counts from the start of the text, under every form:
 
   ```python
   document = "id=017f22e2-79b0-7cc3-98c4-dc0c0c07398f;"
@@ -255,12 +308,13 @@ except ValueError as error:
   port state.
 - **`uuid.UUID.time` is no answer for the time**: it is a number in every variant and version. Use
   `uuid_timestamp_field`.
-- **A write gives the one text of a UUID**, 36 characters in lower case, under every option, and
-  the same format reads it back to an equal UUID. It refuses a UUID its options refuse, naming the
-  option as a read of that text would, `variants` first, and writes nothing. Every 128 bits have a
-  text, so nothing else is refused. `write_str` answers a text as it is given, its digits in their
-  case, where `read_str` reads it, and refuses it as the read does. There is no other form written,
-  and none read. `str(value)` is the standard library's, the same text, and judged by no option.
+- **A write gives the one text of a UUID in the format's form**, in lower case, under every option,
+  and the same format reads it back to an equal UUID. It refuses a UUID its options refuse, naming
+  the option as a read of that text would, `variants` first, and writes nothing. Every 128 bits have
+  a text in every form, so nothing else is refused. `write_str` answers a text as it is given, its
+  digits in their case, where `read_str` reads it, and refuses it as the read does. No form but the
+  three is written or read: no `urn:uuid:`. `str(value)` is the standard library's, the hyphenated
+  text, and judged by no option and no form.
 - **A refusal holds nothing of the text.** The library's message states the reason, the index and,
   for `LENGTH`, the length, in code points of a `str` and octets of octets, and no character of the
   text or of the UUID: it is safe to log, and so is the error. `UuidSyntaxError` has `reason` and
@@ -276,16 +330,19 @@ except ValueError as error:
   2\*\*128 - 1, which only a caller past the constructor can set, are a `ValueError` of `write` and
   of each function of the value, and `is_writable` answers `False` of them. Bits that are no `int`,
   or none at all, as of a UUID made past its constructor with none set, are a `TypeError` of each.
-- **No option limits the length of a text.** The form bounds it at 36 characters, and a longer text
-  is refused for `LENGTH` at index 36 without its 37th character being read.
+- **No option limits the length of a text.** The form bounds it at 36, 32 or 38 characters, and a
+  longer text is refused for `LENGTH` at that index without the character there being read.
 
 ## Conformance
 
-The tests read the project's conformance suite at the hub commit that `SUITE_PIN` names: 1,974
-cases of 18 files, written to version 3 of the case format. The port lacks no capability, and runs
-every case: the 165 of octets, the 2 of a lone surrogate, which a `str` holds, and the 184 that
-write a value, 152 of them under options and 96 refused. Each case is asked of the format made of
-its options, or of none and of `STANDARD` where it has none, and of one made with the reader's own
+The tests read the project's conformance suite at the hub commit that `SUITE_PIN` names: 5,042
+cases of 44 files, written to version 3 of the case format, of its three formats, `uuid`,
+`uuid-compact` and `uuid-braced`. The port lacks no capability, and runs every case: the 494 of
+octets, the 8 of a lone surrogate, which a `str` holds, and the 552 that write a value, 456 of them
+under options and 288 refused. A case of `uuid` is asked of the format of no form, and one of
+`uuid-compact` or `uuid-braced` of the format made with the form `'COMPACT'` or `'BRACED'`. Each
+case is asked of the format made of its options, or of none and of `STANDARD`, `COMPACT` or
+`BRACED` where it has none, and of one made with the reader's own
 refusals, through every read: to a UUID, through a value function of its halves, and of the text
 as given; of the read that answers `None`, of the check, of a range of a larger text, of the text's
 UTF-8 as octets, of the write of the text as given, and of every write and its check. A refusal is

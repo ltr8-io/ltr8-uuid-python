@@ -11,6 +11,7 @@ from uuid import UUID
 
 import ltr8.uuid as package
 from ltr8.uuid import (
+    Form,
     UuidConstraintError,
     UuidFormat,
     UuidSyntaxError,
@@ -90,14 +91,24 @@ def _value(value: Any) -> bool:
     return value.keys() == keys
 
 
-LISTING = Listing(
-    options={"variants": _variants, "versions": _versions},
-    reasons={"DIGIT": True, "SEPARATOR": True, "LENGTH": True},
-    constraints=frozenset({"variants", "versions"}),
-    value=_value,
-    writes=True,
-    writes_value=True,
-)
+def _listing(reasons: tuple[str, ...]) -> Listing:
+    return Listing(
+        options={"variants": _variants, "versions": _versions},
+        reasons=dict.fromkeys(reasons, True),
+        constraints=frozenset({"variants", "versions"}),
+        value=_value,
+        writes=True,
+        writes_value=True,
+    )
+
+
+# Each format's reasons (The reasons): under ``uuid-compact`` every place holds a digit, and
+# ``SEPARATOR`` never occurs.
+LISTINGS: dict[Form, Listing] = {
+    "HYPHENATED": _listing(("DIGIT", "SEPARATOR", "LENGTH")),
+    "COMPACT": _listing(("DIGIT", "LENGTH")),
+    "BRACED": _listing(("DIGIT", "SEPARATOR", "LENGTH")),
+}
 
 
 # ── the values ───────────────────────────────────────────────────────────────────────────────
@@ -192,11 +203,19 @@ _CLASSES: dict[RefusalKind, type[BaseException]] = {
 }
 
 
-def _make(options: Options | None, callers: Any) -> UuidFormat:
-    given: dict[str, Any] = dict(options or {})
-    if callers is not None:
-        given |= {"read_refusal": callers.read, "write_refusal": callers.write}
-    return UuidFormat(**given)
+def _maker(form: Form | None) -> Callable[[Options | None, Any], UuidFormat]:
+    """The format of a case: made with the case's options, and with the form of its format, or with
+    no form for ``uuid``, whose format is the one of no option (The formats)."""
+
+    def make(options: Options | None, callers: Any) -> UuidFormat:
+        given: dict[str, Any] = dict(options or {})
+        if callers is not None:
+            given |= {"read_refusal": callers.read, "write_refusal": callers.write}
+        if form is not None:
+            given["form"] = form
+        return UuidFormat(**given)
+
+    return make
 
 
 def _handed(side: str, method: str, handed: Mapping[str, Any]) -> PortRefusal:
@@ -229,9 +248,31 @@ def _hidden(case: Case) -> list[str]:
     return [case.input] if case.input else []
 
 
-def _spelling(case: Case, fields: Json) -> str | None:
-    """The text a write of the value would write, the host's lower-case spelling."""
-    return str(_of_case(fields))
+# The places of a form's text that the variant and the four version bits are read from: the first
+# digit of the fourth group and of the third.
+_FOUND_AT: dict[Form, tuple[int, int]] = {
+    "HYPHENATED": (19, 14),
+    "COMPACT": (16, 12),
+    "BRACED": (20, 15),
+}
+
+
+def _form_text(form: Form, value: UUID) -> str:
+    """The form's lower-case text of a value, made of the host's own spellings and not the
+    library's: the hyphenated text is its ``str``, and the compact its ``hex``."""
+    if form == "COMPACT":
+        return value.hex
+    if form == "BRACED":
+        return "{" + str(value) + "}"
+    return str(value)
+
+
+def _spelling(form: Form) -> Callable[[Case, Json], str | None]:
+    def spelling(case: Case, fields: Json) -> str | None:
+        """The text a write of the value would write, the form's lower-case spelling."""
+        return _form_text(form, _of_case(fields))
+
+    return spelling
 
 
 # The members the library's functions make of a value read (The value), each asked once of the
@@ -272,21 +313,26 @@ def _order(value: UUID) -> list[str]:
 # every read and write of each case and on what its caller refusals are handed.
 
 
-def _found(text: str) -> tuple[str, int]:
-    digit = int(text[19], 16)
+def _found(form: Form, text: str) -> tuple[str, int]:
+    variant_at, version_at = _FOUND_AT[form]
+    digit = int(text[variant_at], 16)
     variant = _VARIANTS[0 if digit < 8 else 1 if digit < 12 else 2 if digit < 14 else 3]
-    return variant, int(text[14], 16)
+    return variant, int(text[version_at], 16)
 
 
-def _found_figures(case: Case, side: str, caller: bool) -> dict[str, Any]:
-    """The figures a refusal for ``variants`` or ``versions`` carries, of what the text or the
-    value holds: the caller's is handed the variant and the four version bits found, on a read and
-    on a write alike (The options, What a write's refusal is handed); the library's carries none."""
-    if not caller:
-        return {}
-    text = case.input if type(case.input) is str else str(_of_case(case.value))
-    variant, version = _found(text)
-    return {"variant": variant, "version": version}
+def _found_figures(form: Form) -> Callable[[Case, str, bool], dict[str, Any]]:
+    def found_figures(case: Case, side: str, caller: bool) -> dict[str, Any]:
+        """The figures a refusal for ``variants`` or ``versions`` carries, of what the text or the
+        value holds: the caller's is handed the variant and the four version bits found, on a read
+        and on a write alike (The options, What a write's refusal is handed); the library's
+        carries none."""
+        if not caller:
+            return {}
+        text = case.input if type(case.input) is str else _form_text(form, _of_case(case.value))
+        variant, version = _found(form, text)
+        return {"variant": variant, "version": version}
+
+    return found_figures
 
 
 def _more(case: Case) -> list[str]:
@@ -311,167 +357,181 @@ def _more_required(case: Case) -> list[str]:
     return []
 
 
-FORMAT = FormatAdapter(
-    listing=LISTING,
-    factory="UuidFormat",
-    make=_make,
-    refusal_class=_CLASSES,
-    reads=READS,
-    writes=WRITES,
-    write_text=WriteText("write_str", "is_writable_str"),
-    standard=("STANDARD", UuidFormat.STANDARD),
-    protocols=(UuidFormat.ReadRefusal, UuidFormat.WriteRefusal),
-    handed=_handed,
-    options_refusal=(ValueError, TypeError),
-    value=_of_case,
-    fields=_fields,
-    spelling=_spelling,
-    more=_more,
-    more_required=_more_required,
-    case_figures={"variants": _found_figures, "versions": _found_figures},
-    hidden_parts=_hidden,
-    unasked={
-        "variants": "an option, held through the format the case's options make",
-        "versions": "an option, as variants",
-        "STANDARD": "asked as the format of no option, beside the one made of none",
-        "DEFAULT_READ_REFUSAL": "the refusal a format made of no refusal raises, which is asked",
-        "DEFAULT_WRITE_REFUSAL": "the same, of a write",
-        "ReadRefusal": "the protocol of the reader's caller refusal of a read",
-        "WriteRefusal": "the protocol of the reader's caller refusal of a write",
-    },
-)
+def _format(form: Form, standard: str) -> FormatAdapter:
+    """The adapter of one format of the suite: the port's one format type, made with the form that
+    format names, its format of no option the constant of that form."""
+    return FormatAdapter(
+        listing=LISTINGS[form],
+        factory="UuidFormat",
+        make=_maker(None if form == "HYPHENATED" else form),
+        refusal_class=_CLASSES,
+        reads=READS,
+        writes=WRITES,
+        write_text=WriteText("write_str", "is_writable_str"),
+        standard=(standard, getattr(UuidFormat, standard)),
+        protocols=(UuidFormat.ReadRefusal, UuidFormat.WriteRefusal),
+        handed=_handed,
+        options_refusal=(ValueError, TypeError),
+        value=_of_case,
+        fields=_fields,
+        spelling=_spelling(form),
+        more=_more,
+        more_required=_more_required,
+        case_figures={"variants": _found_figures(form), "versions": _found_figures(form)},
+        hidden_parts=_hidden,
+        unasked={
+            "form": "an option, held through the format each format of the suite names",
+            "variants": "an option, held through the format the case's options make",
+            "versions": "an option, as variants",
+            "STANDARD": "asked as the hyphenated form's format of no option, beside the one made of"
+            " none",
+            "COMPACT": "asked as the compact form's format of no option, as STANDARD",
+            "BRACED": "asked as the braced form's format of no option, as STANDARD",
+            "DEFAULT_READ_REFUSAL": "the refusal a format made of no refusal raises, which is"
+            " asked",
+            "DEFAULT_WRITE_REFUSAL": "the same, of a write",
+            "ReadRefusal": "the protocol of the reader's caller refusal of a read",
+            "WriteRefusal": "the protocol of the reader's caller refusal of a write",
+        },
+    )
 
 
 ADAPTER = Adapter(
     hub="ltr8-uuid",
     pin=PIN,
     root=ROOT,
-    formats={"uuid": FORMAT},
+    formats={
+        "uuid": _format("HYPHENATED", "STANDARD"),
+        "uuid-compact": _format("COMPACT", "COMPACT"),
+        "uuid-braced": _format("BRACED", "BRACED"),
+    },
     # The figures at the pin: the cases judged, and each entry point's questions over them.
     counts=Counts(
-        run=1974,
+        run=5042,
         skipped={},
         asked={
+            "by BRACED": 124_458,
+            "by COMPACT": 113_287,
             "UuidFormat": 12,
             "UuidFormat with the reader's refusals": 12,
             "by STANDARD": 162_789,
-            "by UuidFormat": 175_295,
-            "by UuidFormat with the reader's refusals": 175_295,
-            "is_valid(a bytes whose methods lie)": 5211,
-            "is_valid(a memoryview of a part)": 5211,
-            "is_valid(a range of a bytearray)": 5211,
-            "is_valid(a range of a memoryview)": 5211,
-            "is_valid(a range of a str in its own characters)": 4719,
-            "is_valid(a range of a str)": 4728,
-            "is_valid(a range of a str beside lone surrogates)": 4_728,
-            "is_valid(a range of bytes in its own characters)": 5202,
-            "is_valid(a range of bytes)": 5211,
-            "is_valid(bytearray)": 5211,
-            "is_valid(bytes)": 5211,
-            "is_valid(memoryview)": 5211,
-            "is_valid(str)": 4728,
-            "is_valid(a str whose methods lie)": 4728,
-            "is_writable": 2429,
-            "is_writable again": 140,
-            "is_writable_str": 4728,
-            "is_writable_value": 2429,
-            "is_writable_value again": 140,
-            "read again": 70,
-            "read back": 688,
-            "read(a bytes whose methods lie)": 5211,
-            "read(a memoryview of a part)": 5211,
-            "read(a range of a bytearray)": 5211,
-            "read(a range of a memoryview)": 5211,
-            "read(a range of a str in its own characters)": 4719,
-            "read(a range of a str)": 4728,
-            "read(a range of a str beside lone surrogates)": 4_728,
-            "read(a range of bytes in its own characters)": 5202,
-            "read(a range of bytes)": 5211,
-            "read(bytearray)": 5211,
-            "read(bytes)": 5211,
-            "read(memoryview)": 5211,
-            "read(str)": 4728,
-            "read(a str whose methods lie)": 4728,
-            "read_str(a bytes whose methods lie)": 5211,
-            "read_str(a memoryview of a part)": 5211,
-            "read_str(a range of a bytearray)": 5211,
-            "read_str(a range of a memoryview)": 5211,
-            "read_str(a range of a str in its own characters)": 4719,
-            "read_str(a range of a str)": 4728,
-            "read_str(a range of a str beside lone surrogates)": 4_728,
-            "read_str(a range of bytes in its own characters)": 5202,
-            "read_str(a range of bytes)": 5211,
-            "read_str(bytearray)": 5211,
-            "read_str(bytes)": 5211,
-            "read_str(memoryview)": 5211,
-            "read_str(str)": 4728,
-            "read_str(a str whose methods lie)": 4728,
-            "read_value(a bytes whose methods lie)": 5211,
-            "read_value(a memoryview of a part)": 5211,
-            "read_value(a range of a bytearray)": 5211,
-            "read_value(a range of a memoryview)": 5211,
-            "read_value(a range of a str in its own characters)": 4719,
-            "read_value(a range of a str)": 4728,
-            "read_value(a range of a str beside lone surrogates)": 4_728,
-            "read_value(a range of bytes in its own characters)": 5202,
-            "read_value(a range of bytes)": 5211,
-            "read_value(bytearray)": 5211,
-            "read_value(bytes)": 5211,
-            "read_value(memoryview)": 5211,
-            "read_value(str)": 4728,
-            "read_value(a str whose methods lie)": 4728,
-            "sorted": 688,
-            "try_read(a bytes whose methods lie)": 5211,
-            "try_read(a memoryview of a part)": 5211,
-            "try_read(a range of a bytearray)": 5211,
-            "try_read(a range of a memoryview)": 5211,
-            "try_read(a range of a str in its own characters)": 4719,
-            "try_read(a range of a str)": 4728,
-            "try_read(a range of a str beside lone surrogates)": 4_728,
-            "try_read(a range of bytes in its own characters)": 5202,
-            "try_read(a range of bytes)": 5211,
-            "try_read(bytearray)": 5211,
-            "try_read(bytes)": 5211,
-            "try_read(memoryview)": 5211,
-            "try_read(str)": 4728,
-            "try_read(a str whose methods lie)": 4728,
-            "try_read_str(a bytes whose methods lie)": 5211,
-            "try_read_str(a memoryview of a part)": 5211,
-            "try_read_str(a range of a bytearray)": 5211,
-            "try_read_str(a range of a memoryview)": 5211,
-            "try_read_str(a range of a str in its own characters)": 4719,
-            "try_read_str(a range of a str)": 4728,
-            "try_read_str(a range of a str beside lone surrogates)": 4_728,
-            "try_read_str(a range of bytes in its own characters)": 5202,
-            "try_read_str(a range of bytes)": 5211,
-            "try_read_str(bytearray)": 5211,
-            "try_read_str(bytes)": 5211,
-            "try_read_str(memoryview)": 5211,
-            "try_read_str(str)": 4728,
-            "try_read_str(a str whose methods lie)": 4728,
-            "try_read_value(a bytes whose methods lie)": 5211,
-            "try_read_value(a memoryview of a part)": 5211,
-            "try_read_value(a range of a bytearray)": 5211,
-            "try_read_value(a range of a memoryview)": 5211,
-            "try_read_value(a range of a str in its own characters)": 4719,
-            "try_read_value(a range of a str)": 4728,
-            "try_read_value(a range of a str beside lone surrogates)": 4_728,
-            "try_read_value(a range of bytes in its own characters)": 5202,
-            "try_read_value(a range of bytes)": 5211,
-            "try_read_value(bytearray)": 5211,
-            "try_read_value(bytes)": 5211,
-            "try_read_value(memoryview)": 5211,
-            "try_read_value(str)": 4728,
-            "try_read_value(a str whose methods lie)": 4728,
-            "uuid_timestamp_field": 688,
-            "uuid_unix_millis": 241,
-            "uuid_unix_nanos": 241,
-            "uuid_variant": 688,
-            "write": 2429,
-            "write again": 140,
-            "write_str": 4728,
-            "write_value": 2429,
-            "write_value again": 140,
+            "by UuidFormat": 438_052,
+            "by UuidFormat with the reader's refusals": 438_052,
+            "is_valid(a bytes whose methods lie)": 13_059,
+            "is_valid(a memoryview of a part)": 13_059,
+            "is_valid(a range of a bytearray)": 13_059,
+            "is_valid(a range of a memoryview)": 13_059,
+            "is_valid(a range of a str in its own characters)": 11_604,
+            "is_valid(a range of a str)": 11_619,
+            "is_valid(a range of a str beside lone surrogates)": 11_619,
+            "is_valid(a range of bytes in its own characters)": 13_044,
+            "is_valid(a range of bytes)": 13_059,
+            "is_valid(bytearray)": 13_059,
+            "is_valid(bytes)": 13_059,
+            "is_valid(memoryview)": 13_059,
+            "is_valid(str)": 11_619,
+            "is_valid(a str whose methods lie)": 11_619,
+            "is_writable": 5_637,
+            "is_writable again": 420,
+            "is_writable_str": 11_619,
+            "is_writable_value": 5_637,
+            "is_writable_value again": 420,
+            "read again": 210,
+            "read back": 1_514,
+            "read(a bytes whose methods lie)": 13_059,
+            "read(a memoryview of a part)": 13_059,
+            "read(a range of a bytearray)": 13_059,
+            "read(a range of a memoryview)": 13_059,
+            "read(a range of a str in its own characters)": 11_604,
+            "read(a range of a str)": 11_619,
+            "read(a range of a str beside lone surrogates)": 11_619,
+            "read(a range of bytes in its own characters)": 13_044,
+            "read(a range of bytes)": 13_059,
+            "read(bytearray)": 13_059,
+            "read(bytes)": 13_059,
+            "read(memoryview)": 13_059,
+            "read(str)": 11_619,
+            "read(a str whose methods lie)": 11_619,
+            "read_str(a bytes whose methods lie)": 13_059,
+            "read_str(a memoryview of a part)": 13_059,
+            "read_str(a range of a bytearray)": 13_059,
+            "read_str(a range of a memoryview)": 13_059,
+            "read_str(a range of a str in its own characters)": 11_604,
+            "read_str(a range of a str)": 11_619,
+            "read_str(a range of a str beside lone surrogates)": 11_619,
+            "read_str(a range of bytes in its own characters)": 13_044,
+            "read_str(a range of bytes)": 13_059,
+            "read_str(bytearray)": 13_059,
+            "read_str(bytes)": 13_059,
+            "read_str(memoryview)": 13_059,
+            "read_str(str)": 11_619,
+            "read_str(a str whose methods lie)": 11_619,
+            "read_value(a bytes whose methods lie)": 13_059,
+            "read_value(a memoryview of a part)": 13_059,
+            "read_value(a range of a bytearray)": 13_059,
+            "read_value(a range of a memoryview)": 13_059,
+            "read_value(a range of a str in its own characters)": 11_604,
+            "read_value(a range of a str)": 11_619,
+            "read_value(a range of a str beside lone surrogates)": 11_619,
+            "read_value(a range of bytes in its own characters)": 13_044,
+            "read_value(a range of bytes)": 13_059,
+            "read_value(bytearray)": 13_059,
+            "read_value(bytes)": 13_059,
+            "read_value(memoryview)": 13_059,
+            "read_value(str)": 11_619,
+            "read_value(a str whose methods lie)": 11_619,
+            "sorted": 1_514,
+            "try_read(a bytes whose methods lie)": 13_059,
+            "try_read(a memoryview of a part)": 13_059,
+            "try_read(a range of a bytearray)": 13_059,
+            "try_read(a range of a memoryview)": 13_059,
+            "try_read(a range of a str in its own characters)": 11_604,
+            "try_read(a range of a str)": 11_619,
+            "try_read(a range of a str beside lone surrogates)": 11_619,
+            "try_read(a range of bytes in its own characters)": 13_044,
+            "try_read(a range of bytes)": 13_059,
+            "try_read(bytearray)": 13_059,
+            "try_read(bytes)": 13_059,
+            "try_read(memoryview)": 13_059,
+            "try_read(str)": 11_619,
+            "try_read(a str whose methods lie)": 11_619,
+            "try_read_str(a bytes whose methods lie)": 13_059,
+            "try_read_str(a memoryview of a part)": 13_059,
+            "try_read_str(a range of a bytearray)": 13_059,
+            "try_read_str(a range of a memoryview)": 13_059,
+            "try_read_str(a range of a str in its own characters)": 11_604,
+            "try_read_str(a range of a str)": 11_619,
+            "try_read_str(a range of a str beside lone surrogates)": 11_619,
+            "try_read_str(a range of bytes in its own characters)": 13_044,
+            "try_read_str(a range of bytes)": 13_059,
+            "try_read_str(bytearray)": 13_059,
+            "try_read_str(bytes)": 13_059,
+            "try_read_str(memoryview)": 13_059,
+            "try_read_str(str)": 11_619,
+            "try_read_str(a str whose methods lie)": 11_619,
+            "try_read_value(a bytes whose methods lie)": 13_059,
+            "try_read_value(a memoryview of a part)": 13_059,
+            "try_read_value(a range of a bytearray)": 13_059,
+            "try_read_value(a range of a memoryview)": 13_059,
+            "try_read_value(a range of a str in its own characters)": 11_604,
+            "try_read_value(a range of a str)": 11_619,
+            "try_read_value(a range of a str beside lone surrogates)": 11_619,
+            "try_read_value(a range of bytes in its own characters)": 13_044,
+            "try_read_value(a range of bytes)": 13_059,
+            "try_read_value(bytearray)": 13_059,
+            "try_read_value(bytes)": 13_059,
+            "try_read_value(memoryview)": 13_059,
+            "try_read_value(str)": 11_619,
+            "try_read_value(a str whose methods lie)": 11_619,
+            "uuid_timestamp_field": 1_514,
+            "uuid_unix_millis": 502,
+            "uuid_unix_nanos": 502,
+            "uuid_variant": 1_514,
+            "write": 5_637,
+            "write again": 420,
+            "write_str": 11_619,
+            "write_value": 5_637,
+            "write_value again": 420,
         },
     ),
     package=package,
@@ -479,6 +539,7 @@ ADAPTER = Adapter(
         "Constraint": "a type of the names a constraint refusal holds",
         "Reason": "a type of the names a syntax refusal holds",
         "Variant": "a type of the names uuid_variant answers",
+        "Form": "a type of the names of a format's form",
         "Octets": "a type of the octets a read takes, each of which the reader gives",
         "UuidParserError": "the base of the library's refusals",
         "NIL": "the Nil UUID, a value of the host's type, which the cases read and write",
@@ -492,17 +553,18 @@ ADAPTER = Adapter(
     refusal_fields={"reason": "name", "constraint": "name", "index": "figure"},
     # The README's sections the reader does not read by their headings: what each asks.
     sections={
-        "The format": "its rules, asked through every case of the format, of a str and its octets",
+        "The formats": "its rules, asked through every case of each format, of a str and its"
+        " octets, each format of the port's one type made with the form it names",
         "The reasons": "the reasons, read and held to the listing",
         # Its members, made by the library's functions of the value, and the order of UUIDs. Octets
         # that are not 16, which no case holds, are held by test_host.py::
         # test_octets_that_are_not_16_are_no_uuid_and_none_is_dropped.
         "The value": {
-            "sorted": 688,
-            "uuid_variant": 688,
-            "uuid_timestamp_field": 688,
-            "uuid_unix_millis": 241,
-            "uuid_unix_nanos": 241,
+            "sorted": 1514,
+            "uuid_variant": 1514,
+            "uuid_timestamp_field": 1514,
+            "uuid_unix_millis": 502,
+            "uuid_unix_nanos": 502,
         },
         "The options": "its rules, asked through every case that sets them, and the variant and"
         " the version a refusal for an option carries, held as case_figures states them; an option"

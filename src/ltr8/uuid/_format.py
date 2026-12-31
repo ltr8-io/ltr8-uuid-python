@@ -3,32 +3,38 @@
 import sys
 from collections.abc import Callable, Iterable
 from functools import partial
-from typing import Any, ClassVar, Protocol, TypeVar, cast, final, get_args
+from typing import Any, ClassVar, Literal, Protocol, TypeAlias, TypeVar, cast, final, get_args
 from uuid import UUID
 
 from ._errors import Constraint, Reason, UuidConstraintError, UuidSyntaxError, Variant
 from ._inspect import OUT_OF_RANGE, value_bits, variant_of
 from ._read import (
-    LENGTH,
+    HYPHENATED,
+    SHAPES,
     Octets,
+    Shape,
     SyntaxFault,
-    bits,
     byte_view,
     clamp,
     fault,
     is_str,
-    octet_bits,
     octet_fault,
     octets_of,
 )
 
 T = TypeVar("T")
 
+# A minor version may add a form; a caller that matches every form keeps a default arm.
+Form: TypeAlias = Literal["HYPHENATED", "COMPACT", "BRACED"]
+
 _END = sys.maxsize
 _VARIANTS: tuple[Variant, ...] = get_args(Variant)
 # Each name by its own string, so that what a format holds is the library's and not the caller's.
 _OWN: dict[str, Variant] = {name: name for name in _VARIANTS}
 _VERSIONS = range(16)
+_FORMS: tuple[Form, ...] = get_args(Form)
+# Each form by its own string, as each variant is.
+_OWN_FORMS: dict[str, Form] = {name: name for name in _FORMS}
 _HALF = 1 << 64
 
 
@@ -94,10 +100,16 @@ def _halves(most: object, least: object) -> int | None:
     return None if high is None or low is None else (high << 64) | low
 
 
-def _spelt(number: int) -> str:
-    """RFC 9562's form of the 128 bits, in lower case."""
-    digits = f"{number:032x}"
-    return f"{digits[:8]}-{digits[8:12]}-{digits[12:16]}-{digits[16:20]}-{digits[20:]}"
+def _form(given: object) -> Form:
+    if not is_str(given):
+        raise TypeError(f"form must be a str, not {type(given).__name__}")
+    # A plain ``str``, made before it is judged: by ``str``'s own equality and hash, so that no
+    # ``__eq__`` or ``__hash__`` of a subclass is called.
+    named = str.__str__(given)
+    if named not in _OWN_FORMS:
+        # What is wrong is not quoted, since it may be of any length.
+        raise ValueError(f"form is one of {', '.join(_FORMS)}")
+    return _OWN_FORMS[named]
 
 
 def _version_bits(number: int) -> int:
@@ -115,31 +127,45 @@ def _part(text: str, start: int, end: int) -> str:
 @final
 class UuidFormat:
     """
-    Reads a UUID from RFC 9562's text and writes it back, under one set of options. It is immutable,
-    holds nothing of a read, and may be shared between threads as freely as the refusals it is made
-    with; the library's may.
+    Reads a UUID from its text and writes it back, in one form and under one set of options. It is
+    immutable, holds nothing of a read, and may be shared between threads as freely as the refusals
+    it is made with; the library's may.
 
-    A read takes 36 characters: groups of 8, 4, 4, 4 and 12 hexadecimal digits, in either case,
-    separated by single hyphens. Nothing else is read: no braces, no ``urn:uuid:``, no 32 digits
-    without hyphens, no space around it, and no digit of another script. Each character is judged
-    from the first, before the length, and a refusal names the first out of place, or the length
-    where every character up to the 36th is in place. Then the UUID is judged by the options:
-    ``variants`` first, then ``versions``.
+    The form is one of three texts of the one value, each of one length:
+
+    ============== ====== ========================================
+    Form           Length Example
+    ============== ====== ========================================
+    ``HYPHENATED`` 36     ``f81d4fae-7dec-11d0-a765-00a0c91e6bf6``
+    ``COMPACT``    32     ``f81d4fae7dec11d0a76500a0c91e6bf6``
+    ``BRACED``     38     ``{f81d4fae-7dec-11d0-a765-00a0c91e6bf6}``
+    ============== ====== ========================================
+
+    ``'HYPHENATED'``, the default, is RFC 9562's text: groups of 8, 4, 4, 4 and 12 hexadecimal
+    digits, separated by single hyphens. ``'COMPACT'`` is its 32 digits with no hyphen, and
+    ``'BRACED'`` its 36 characters inside ``{`` and ``}``. A format reads its own form alone and
+    writes its own form alone. A digit is read in either case. Nothing else is read: no text of
+    another form, no ``urn:uuid:``, no space around it, and no digit of another script. Each
+    character is judged from the first, before the length, and a refusal names the first out of
+    place, or the length where every character up to the form's last is in place. Then the UUID is
+    judged by the options: ``variants`` first, then ``versions``.
 
     A read takes a ``str``, or octets (``bytes``, ``bytearray``, ``memoryview``) of the text's
     ASCII, and ``pos`` and ``endpos``, as ``re.Pattern.match`` takes them, to read a part of a
     larger one: below 0 is 0, past the end is the end, and an index too large for ``re`` is held to
     the text too. The whole part has to be a UUID. An index counts code points of a ``str`` and
     octets of octets, from the start of what was given, and every character before it is ASCII. An
-    octet beyond ASCII is never a digit nor a hyphen. A refused read raises what the format's
-    ``read_refusal`` answers. A read whose name begins ``try_`` answers None in place of refusing,
-    and ``is_valid`` a ``bool``; neither calls a refusal or makes an exception.
+    octet beyond ASCII is never a digit, a hyphen nor a brace. A refused read raises what the
+    format's ``read_refusal`` answers. A read whose name begins ``try_`` answers None in place of
+    refusing, and ``is_valid`` a ``bool``; neither calls a refusal or makes an exception.
 
-    A write answers RFC 9562's form in lower case, the one spelling under every option, which a
+    A write answers the format's form in lower case, the one spelling under every option, which a
     read of this format reads back to an equal UUID. It refuses a UUID the options refuse, for the
     constraint its read would give, and raises what the format's ``write_refusal`` answers. Every
-    128 bits have a text, so no UUID is refused for want of one. ``write_str`` answers a text as it
-    is given, where ``read_str`` reads it, and the two go both ways.
+    128 bits have a text in every form, so no UUID is refused for want of one. ``write_str``
+    answers a text as it is given, where ``read_str`` reads it, and the two go both ways. The value
+    is the same under every form, and its own ``str`` is the host's hyphenated text whatever the
+    format.
 
     A list of options admits what it holds, and is held as a ``frozenset``. A variant is one of
     those ``uuid_variant`` answers, and a version is the one that ``uuid.UUID.version`` answers,
@@ -148,6 +174,8 @@ class UuidFormat:
     ``'IETF'``: neither makes a format.
 
     Args:
+        form: ``'HYPHENATED'``, ``'COMPACT'`` or ``'BRACED'``: ``'HYPHENATED'`` where it is not
+            given.
         variants: The variants admitted, of ``'NCS_COMPATIBLE'``, ``'IETF'``,
             ``'MICROSOFT_COMPATIBLE'`` and ``'RESERVED_FUTURE'``, or None for any.
         versions: The versions admitted, each from 0 to 15, of the IETF variant, or None for any.
@@ -156,10 +184,11 @@ class UuidFormat:
             given.
 
     Raises:
-        TypeError: if a list is not a list, one of its values is not a ``str`` or an ``int``, a
-            ``bool`` among them, or a refusal lacks a method it must have.
-        ValueError: if a list is empty, names a variant that there is none of or a version that is
-            not from 0 to 15, or if ``versions`` is set where ``variants`` has no ``'IETF'``.
+        TypeError: if the form is not a ``str``, a list is not a list, one of its values is not a
+            ``str`` or an ``int``, a ``bool`` among them, or a refusal lacks a method it must have.
+        ValueError: if the form is none of the three, a list is empty, names a variant that there
+            is none of or a version that is not from 0 to 15, or if ``versions`` is set where
+            ``variants`` has no ``'IETF'``.
     """
 
     class ReadRefusal(Protocol):
@@ -200,24 +229,25 @@ class UuidFormat:
             """The exception for a range in the form whose UUID breaks ``constraint``, the first
             option it breaks, ``'VARIANTS'`` judged first. ``variant`` is the UUID's, as
             ``uuid_variant`` answers it, and ``version`` its four version bits as written, 0 to
-            15, the digit at ``pos + 14``, handed whatever the variant: they are a version only
-            where ``variant`` is ``'IETF'``."""
+            15, the first digit of the third group, at ``pos + 14`` of the hyphenated form,
+            ``pos + 12`` of the compact and ``pos + 15`` of the braced, handed whatever the
+            variant: they are a version only where ``variant`` is ``'IETF'``."""
             ...
 
     class WriteRefusal(Protocol):
         """
         What a write of a ``UuidFormat`` raises in place of a text it refuses: each method answers
         the exception, and the format raises it, called by position and only where a write
-        refuses, never by a check. Each is handed a text, then the format that refused, then why:
-        of ``write_str`` the caller's own ``str``, and of a UUID or its halves the text the write
-        would have answered, RFC 9562's form in lower case, made only for the refusal. Nothing
-        handed is to be kept past the call.
+        refuses, never by a check. Each is handed a text, then the format that refused, whose form
+        it may read back, then why: of ``write_str`` the caller's own ``str``, and of a UUID or its
+        halves the text the write would have answered, the format's form in lower case, made only
+        for the refusal. Nothing handed is to be kept past the call.
         """
 
         def syntax(self, text: str, fmt: "UuidFormat", reason: Reason, index: int, /) -> Exception:
             """The exception for a text given to ``write_str`` that the format's read refuses for
             its form, at an index into ``text``. Only ``write_str`` reaches it: the text of a UUID
-            is always of the form."""
+            the format writes is always of its form."""
             ...
 
         def constraint(
@@ -231,12 +261,16 @@ class UuidFormat:
         ) -> Exception:
             """The exception for a UUID the options refuse, given as a text, a ``uuid.UUID`` or
             its halves, which breaks ``constraint``, the first option it breaks. ``variant`` and
-            ``version`` are handed as a read's refusal is handed them, of the digits at 19 and 14
-            of ``text``."""
+            ``version`` are handed as a read's refusal is handed them, of the first digits of the
+            fourth and the third group of ``text``."""
             ...
 
     STANDARD: ClassVar["UuidFormat"]
-    """The format of no option: every UUID, and the library's refusals."""
+    """The format of no option: the hyphenated form, every UUID, and the library's refusals."""
+    COMPACT: ClassVar["UuidFormat"]
+    """The compact form, and no other option."""
+    BRACED: ClassVar["UuidFormat"]
+    """The braced form, and no other option."""
     DEFAULT_READ_REFUSAL: ClassVar[ReadRefusal]
     """The library's refusal of a read: a ``UuidSyntaxError`` or a ``UuidConstraintError``, holding
     nothing of the text, the UUID, its variant or its version."""
@@ -244,8 +278,10 @@ class UuidFormat:
     """The library's refusal of a write: a ``UuidSyntaxError`` or a ``UuidConstraintError``,
     holding nothing of the text or the UUID."""
 
-    __slots__ = ("_read_refusal", "_variants", "_versions", "_write_refusal")
+    __slots__ = ("_form", "_read_refusal", "_shape", "_variants", "_versions", "_write_refusal")
 
+    _form: Form
+    _shape: Shape
     _read_refusal: ReadRefusal
     _variants: frozenset[Variant] | None
     _versions: frozenset[int] | None
@@ -254,11 +290,13 @@ class UuidFormat:
     def __init__(
         self,
         *,
+        form: Form = "HYPHENATED",
         variants: Iterable[Variant] | None = None,
         versions: Iterable[int] | None = None,
         read_refusal: ReadRefusal | None = None,
         write_refusal: WriteRefusal | None = None,
     ) -> None:
+        chosen_form = _form(form)
         chosen_variants = _variants(variants)
         chosen_versions = _versions(versions)
         if (
@@ -272,10 +310,17 @@ class UuidFormat:
         _refusal("read_refusal", reading, ("syntax", "constraint"))
         _refusal("write_refusal", writing, ("syntax", "constraint"))
         setting = object.__setattr__
+        setting(self, "_form", chosen_form)
+        setting(self, "_shape", SHAPES[chosen_form])
         setting(self, "_variants", chosen_variants)
         setting(self, "_versions", chosen_versions)
         setting(self, "_read_refusal", reading)
         setting(self, "_write_refusal", writing)
+
+    @property
+    def form(self) -> Form:
+        """The form read and written, ``'HYPHENATED'``, ``'COMPACT'`` or ``'BRACED'``."""
+        return self._form
 
     @property
     def variants(self) -> frozenset[Variant] | None:
@@ -364,8 +409,8 @@ class UuidFormat:
 
     def write(self, value: UUID, /) -> str:
         """
-        The text of the UUID, RFC 9562's form in lower case, which a read of this format reads back
-        to an equal UUID.
+        The text of the UUID in the format's form, in lower case, which a read of this format reads
+        back to an equal UUID.
 
         Raises:
             Exception: what the format's ``write_refusal`` answers, by default a
@@ -424,9 +469,9 @@ class UuidFormat:
         if not is_str(text):
             raise TypeError(f"the text must be a str, not {type(text).__name__}")
         size = str.__len__(text)
-        number = bits(text, 0, size)
+        number = self._shape.bits(text, 0, size)
         if number is None:
-            found = fault(text, 0, size)
+            found = fault(self._shape, text, 0, size)
             raise self._write_refusal.syntax(text, self, found.reason, found.at)
         broken = self._broken(number)
         if broken is not None:
@@ -456,16 +501,16 @@ class UuidFormat:
 
     def _admitted(self, text: str | Octets, pos: int, endpos: int) -> tuple[int | None, int, int]:
         """The 128 bits of the range, or None where the form or an option refuses it."""
-        number, start, end = _judged(text, pos, endpos)
+        number, start, end = _judged(self._shape, text, pos, endpos)
         if number is None or self._broken(number) is not None:
             return None, start, end
         return number, start, end
 
     def _read(self, text: str | Octets, pos: int, endpos: int) -> tuple[int, int, int]:
         """The 128 bits of the range, or the read refusal raised."""
-        number, start, end = _judged(text, pos, endpos)
+        number, start, end = _judged(self._shape, text, pos, endpos)
         if number is None:
-            found = _fault(text, start, end)
+            found = _fault(self._shape, text, start, end)
             raise self._read_refusal.syntax(text, start, end, self, found.reason, found.at)
         broken = self._broken(number)
         if broken is not None:
@@ -478,12 +523,14 @@ class UuidFormat:
         broken = self._broken(number)
         if broken is not None:
             raise self._write_refusal.constraint(
-                _spelt(number), self, broken, variant_of(number), _version_bits(number)
+                self._shape.spelt(number), self, broken, variant_of(number), _version_bits(number)
             )
-        return _spelt(number)
+        return self._shape.spelt(number)
 
     def _given(self) -> dict[str, Any]:
         given: dict[str, Any] = {}
+        if self._form != "HYPHENATED":
+            given["form"] = self._form
         if self._variants is not None:
             given["variants"] = sorted(self._variants)
         if self._versions is not None:
@@ -495,7 +542,7 @@ class UuidFormat:
         return given
 
     def _key(self) -> tuple[object, ...]:
-        return (self._variants, self._versions, self._read_refusal, self._write_refusal)
+        return (self._form, self._variants, self._versions, self._read_refusal, self._write_refusal)
 
     def __eq__(self, other: object) -> bool:
         if type(other) is not UuidFormat:
@@ -519,27 +566,27 @@ class UuidFormat:
         return partial(UuidFormat, **self._given()), ()
 
 
-def _judged(text: str | Octets, pos: int, endpos: int) -> tuple[int | None, int, int]:
+def _judged(shape: Shape, text: str | Octets, pos: int, endpos: int) -> tuple[int | None, int, int]:
     """The range of the text, and its 128 bits, or None where it is not of the form."""
     if is_str(text):
         start, end = clamp(str.__len__(text), pos, endpos)
-        return bits(text, start, end), start, end
+        return shape.bits(text, start, end), start, end
     view = byte_view(octets_of(text))
     try:
         start, end = clamp(view.nbytes, pos, endpos)
-        number = octet_bits(view, start, end)
+        number = shape.octet_bits(view, start, end)
     finally:
         view.release()
     return number, start, end
 
 
-def _fault(text: str | Octets, start: int, end: int) -> SyntaxFault:
+def _fault(shape: Shape, text: str | Octets, start: int, end: int) -> SyntaxFault:
     """Why the range, already judged to be no UUID's form, is not: for a refusal alone."""
     if is_str(text):
-        return fault(text, start, end)
+        return fault(shape, text, start, end)
     view = byte_view(octets_of(text))
     try:
-        return octet_fault(view, start, end)
+        return octet_fault(shape, view, start, end)
     finally:
         view.release()
 
@@ -549,7 +596,7 @@ def _as_given(text: str | Octets, start: int, end: int) -> str:
         return _part(text, start, end)
     view = byte_view(octets_of(text))
     try:
-        # Judged as the form already: 36 octets of ASCII.
+        # Judged as the form already: octets of ASCII.
         return str(view[start:end], "ascii")
     finally:
         view.release()
@@ -562,25 +609,44 @@ def _made(value: Callable[[int, int], T], number: int) -> T:
     return made
 
 
-def _length(found: object, start: int, end: int) -> str:
+def _length(shape: Shape, found: object, start: int, end: int) -> str:
     unit = "characters" if issubclass(type(found), str) else "octets"
     size = end - start
-    if size < LENGTH:
-        return f"the text has {size} {unit}, and ends at index {end}, before the 36 of a UUID"
+    length, noun = shape.length, shape.noun
+    if size < length:
+        return f"the text has {size} {unit}, and ends at index {end}, before the {length} of {noun}"
     return (
-        f"the text has {size} {unit}, and goes on past the 36 of a UUID, at index {start + LENGTH}"
+        f"the text has {size} {unit}, and goes on past the {length} of {noun},"
+        f" at index {start + length}"
     )
 
 
-def syntax_error(reason: Reason, index: int, length: str) -> UuidSyntaxError:
+def _shape_of(fmt: object) -> Shape:
+    """The form of the format a library's refusal is handed, which words its message."""
+    # Read by the format's own slot, so that no method of an object handed in its place is called;
+    # what is no format is worded as the hyphenated form, as before there were forms.
+    return fmt._shape if type(fmt) is UuidFormat else HYPHENATED
+
+
+def syntax_error(reason: Reason, index: int, length: str, separator: str) -> UuidSyntaxError:
     """The library's refusal of a text, holding its reason, its index and nothing of it."""
     if reason == "LENGTH":
         message = length
     elif reason == "SEPARATOR":
-        message = f"no hyphen at index {index}"
+        message = f"no {separator} at index {index}"
     else:
         message = f"no hexadecimal digit at index {index}"
     return UuidSyntaxError(message, reason, index)
+
+
+def _syntax(  # noqa: PLR0913, PLR0917 -- the form, the range, and why
+    shape: Shape, text: object, start: int, end: int, reason: Reason, index: int
+) -> Exception:
+    if reason == "LENGTH":
+        return syntax_error(reason, index, _length(shape, text, start, end), "")
+    if reason == "SEPARATOR":
+        return syntax_error(reason, index, "", shape.named.get(index - start, "hyphen"))
+    return syntax_error(reason, index, "", "")
 
 
 def constraint_error(constraint: Constraint) -> UuidConstraintError:
@@ -608,7 +674,7 @@ class _LibraryReadRefusal:
         index: int,
         /,
     ) -> Exception:
-        return syntax_error(reason, index, _length(text, pos, endpos) if reason == "LENGTH" else "")
+        return _syntax(_shape_of(fmt), text, pos, endpos, reason, index)
 
     def constraint(  # noqa: PLR0913, PLR0917 -- as the protocol takes them
         self,
@@ -636,9 +702,7 @@ class _LibraryWriteRefusal:
     __slots__ = ()
 
     def syntax(self, text: str, fmt: UuidFormat, reason: Reason, index: int, /) -> Exception:
-        if reason == "LENGTH":
-            return syntax_error(reason, index, _length(text, 0, str.__len__(text)))
-        return syntax_error(reason, index, "")
+        return _syntax(_shape_of(fmt), text, 0, str.__len__(text), reason, index)
 
     def constraint(
         self,
@@ -663,3 +727,5 @@ _WRITE = _LibraryWriteRefusal()
 UuidFormat.DEFAULT_READ_REFUSAL = _READ
 UuidFormat.DEFAULT_WRITE_REFUSAL = _WRITE
 UuidFormat.STANDARD = UuidFormat()
+UuidFormat.COMPACT = UuidFormat(form="COMPACT")
+UuidFormat.BRACED = UuidFormat(form="BRACED")

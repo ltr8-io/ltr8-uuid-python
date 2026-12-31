@@ -6,8 +6,8 @@ private:
 
 | File | What it holds |
 |---|---|
-| `_read.py` | The one form of a text, as a regular expression of 36 characters, of a `str` and of octets; the range that `pos` and `endpos` give; the view of octets; the 128 bits of a text in the form; and why a text is not, found by a walk of at most 36 characters or octets, for a refusal alone |
-| `_format.py` | `UuidFormat`: its options, its reads and writes, the protocols of a caller's refusal, and the library's own refusals |
+| `_read.py` | The three forms of a text, each a `Shape`: its length, its places that hold no digit, a regular expression of it, of a `str` and of octets, the 128 bits of a text in the form, and the form's text of 128 bits; the range that `pos` and `endpos` give; the view of octets; and why a text is not of a form, found by a walk of at most the form's length of characters or octets, for a refusal alone |
+| `_format.py` | `UuidFormat`: its options, the form among them, its reads and writes, the protocols of a caller's refusal, and the library's own refusals and their messages |
 | `_inspect.py` | The 128 bits a `uuid.UUID` holds, read from the host's slot and made a plain `int`; the variant, and the timestamp field, the exact time and the milliseconds of versions 1, 6 and 7 |
 | `_errors.py`, `_constants.py` | The refusals and the types of their values; `NIL` and `MAX` |
 
@@ -15,18 +15,20 @@ private:
 reads the text itself, strictly, since `uuid.UUID(text)` takes braces, `urn:uuid:`, no hyphens,
 hyphens anywhere, `0x` and `_`. It answers the variant and the time itself, since the host's
 `variant` answers strings of its own, not the four names of the suite, and its `time` is a number in
-every variant and version. Where the host answers rightly the port adds no name, and a test holds
-the answer: the text, the 16 octets, the version, the order, equality. A format's write spells the
-text from the 128 bits itself. Every write, check and function of the value reads the bits from the
-host's own slot, `UUID.__dict__["int"]`, and makes them a plain `int` by `int.__index__`:
-`uuid.UUID(int=x)` keeps the caller's `x` as it is, and a subclass of `uuid.UUID` may override
-`int`, so no `__format__`, shift, mask or property of the caller's is called. Bits outside 0 to
-2\*\*128 - 1 are refused as a half out of range is. A type is told by `type()`, never by
-`isinstance`, which asks an object's `__class__`. Octets of a subclass are read through
-`bytes.__buffer__` or `bytearray.__buffer__` from Python 3.12, where `memoryview` would call the
-subclass's own. The text written is the one `str(value)` answers of a plain UUID. `re` is the engine
-of the read, with every digit written as `[0-9A-Fa-f]`. No `int(text, 16)` or `UUID(text)` judges a
-text: `int` is called on one already judged, to make the value.
+every variant and version. A format reads and writes one of three forms, `HYPHENATED`, `COMPACT` and
+`BRACED`, which its option `form` names; the value and its own `str` are the host's under each.
+Where the host answers rightly the port adds no name, and a test holds the answer: the text, the 16
+octets, the version, the order, equality. A format's write spells the text from the 128 bits itself.
+Every write, check and function of the value reads the bits from the host's own slot,
+`UUID.__dict__["int"]`, and makes them a plain `int` by `int.__index__`: `uuid.UUID(int=x)` keeps
+the caller's `x` as it is, and a subclass of `uuid.UUID` may override `int`, so no `__format__`,
+shift, mask or property of the caller's is called. Bits outside 0 to 2\*\*128 - 1 are refused as a
+half out of range is. A type is told by `type()`, never by `isinstance`, which asks an object's
+`__class__`. Octets of a subclass are read through `bytes.__buffer__` or `bytearray.__buffer__` from
+Python 3.12, where `memoryview` would call the subclass's own. The hyphenated text written is the
+one `str(value)` answers of a plain UUID, and the compact the one `value.hex` answers. `re` is the
+engine of the read, with every digit written as `[0-9A-Fa-f]`. No `int(text, 16)` or `UUID(text)`
+judges a text: `int` is called on one already judged, to make the value.
 
 `README.md` is the account a consumer reads. Outstanding work is the hub's issues, and this
 repository keeps no list of its own.
@@ -157,9 +159,12 @@ agreed it. `pyproject.toml` holds the next development version, `1.0.1.dev0`, an
 
 Each is easy to break silently; the test that holds it is named.
 
-- **Every case of the suite is asked, and passes**: 1,974 at the pin, of version 3 of the case
-  format, every one run and none skipped: the 165 of `octets`, the 2 of
-  `lone_surrogates`, the 152 of `write_options` and the 96 of `write_reasons`. The suite's reader
+- **Every case of the suite is asked, and passes**: 5,042 at the pin, of version 3 of the case
+  format and of its three formats, `uuid`, `uuid-compact` and `uuid-braced`, every one run and none
+  skipped: the 494 of `octets`, the 8 of `lone_surrogates`, the 456 of `write_options` and the 288
+  of `write_reasons`. A case of `uuid` is asked of the format of no form, and of `STANDARD`; one of
+  `uuid-compact` or `uuid-braced` of the format made with the form `COMPACT` or `BRACED`, and of
+  `UuidFormat.COMPACT` or `UuidFormat.BRACED`. The suite's reader
   is `tests/hub/`, the same bytes in every Python port, kept at ltr8-datetime-python, and
   `tests/hub_adapter.py` is this port's adapter of it, the one file that names the library. The
   count of each file and each capability is asserted, and the capabilities, the README's tables
@@ -197,14 +202,29 @@ Each is easy to break silently; the test that holds it is named.
   place (`test_reads.py::test_refuses_at_the_first_character_out_of_place`). `docs/answers.md`, A
   refusal.
 - **A digit is one of ASCII's 22, and a hyphen is `-` alone**, in every place of every code point
-  there is (`test_reads.py::test_a_digit_is_one_of_ascii_in_every_script`). `\d`, `str.isdigit` and
-  `int(text, 16)` take the digits of every script, and the suite would not show it.
-- **A read looks at 36 characters at most, and copies none of the rest**
-  (`test_reads.py::test_looks_at_36_characters_and_no_more_of_a_text_it_refuses`,
-  `::test_costs_the_same_in_a_very_large_text`, `test_ranges.py::test_copies_nothing_of_the_rest`).
-  A refusal costs the same for a text of ten million characters as for one of forty, and for a
-  hundred thousand or a million octets that are no UTF-8 as for 37
-  (`test_format.py::test_octets_cost_the_same_however_many_are_refused`).
+  there is (`test_reads.py::test_a_digit_is_one_of_ascii_in_every_script`, and of the two other
+  forms `test_forms.py::test_a_digit_is_one_of_ascii_in_every_script`). `\d`, `str.isdigit` and
+  `int(text, 16)` take the digits of every script, and the suite would not show it; nor is a sign,
+  an `_`, a space or `0x`, which `int(text, 16)` takes, read under any form
+  (`test_forms.py::test_no_sign_underscore_space_prefix_or_digit_of_another_script_is_read`).
+- **A read looks at the form's length at most, 36, 32 or 38 characters, and copies none of the
+  rest** (`test_reads.py::test_looks_at_36_characters_and_no_more_of_a_text_it_refuses`,
+  `::test_costs_the_same_in_a_very_large_text`, `test_ranges.py::test_copies_nothing_of_the_rest`,
+  and for the two other forms
+  `test_forms.py::test_looks_at_the_forms_length_and_no_more_of_a_text_it_refuses`,
+  `::test_costs_the_same_in_a_very_large_text`, `::test_copies_nothing_of_the_rest`). A refusal
+  costs the same for a text of ten million characters as for one of forty, and for a hundred
+  thousand or a million octets that are no UTF-8 as for 37
+  (`test_format.py::test_octets_cost_the_same_however_many_are_refused`,
+  `test_forms.py::test_octets_cost_the_same_however_many_are_refused`).
+- **A form is the format's, and not the value's.** A format reads its own form alone and writes it
+  in lower case; the format of no option is the hyphenated form's, equal to one made with it; a form
+  that is none of the three is a `ValueError` at the making, and one that is no `str` a
+  `TypeError`, judged as the plain `str` it is and held as the library's own; the value read and its
+  `str` are the host's under every form; a ranged read's index, and what a caller's refusal is
+  handed, are as of the hyphenated form, under each (`test_forms.py`). A compact or a braced read,
+  check or write allocates no more than the hyphenated form's, but the two braces a braced write
+  writes (`test_forms.py::test_a_form_allocates_no_more_than_the_hyphenated_form`).
 - **A quiet read and a check make no exception and call no refusal**, and the reason and the index
   of a refusal are found only where a read refuses
   (`test_format.py::test_a_quiet_read_and_the_check_call_no_refusal_and_make_no_exception`).
@@ -228,8 +248,8 @@ Each is easy to break silently; the test that holds it is named.
   `::test_bits_that_are_no_int_are_a_type_error`).
 - **A type is told by `type()`, never by `isinstance`**, so that an object whose `__class__` claims
   another type is taken for what it is (`test_pretenders.py`, a test for each type test).
-- **An octet beyond ASCII is never a hyphen nor a digit**, 0xAD, a hyphen with its high bit set,
-  among them
+- **An octet beyond ASCII is never a hyphen, a brace nor a digit**, 0xAD, a hyphen with its high
+  bit set, among them
   (`test_reads.py::test_a_hyphen_with_its_high_bit_set_is_no_hyphen`,
   `::test_a_digit_with_its_high_bit_set_is_no_digit`).
 - **Every public class reports `ltr8.uuid`**, the nested protocols among them
@@ -316,7 +336,8 @@ These are this port's own choices, in Python's idiom.
   index, `pos` and `endpos` count code points of a `str` and octets of octets. The port asks the
   cases of `octets`, and the two cases of a lone surrogate.
 - The format is the shape every Python port of the family keeps: its constructor is the builder,
-  every option by keyword; `UuidFormat.STANDARD` the format of no option; the bare `read` and
+  every option by keyword; `UuidFormat.STANDARD` the format of no option, and `UuidFormat.COMPACT`
+  and `UuidFormat.BRACED` those of each other form; the bare `read` and
   `write` of the format's own type, the `uuid.UUID`; `read_str`, `write_str` of the text as given;
   `read_value` of a value function, and `write_value` of the parts it is handed; a `try_` beside
   each read, `is_valid`, and an `is_writable` beside each write; a write answers a `str`, and takes
@@ -327,12 +348,15 @@ These are this port's own choices, in Python's idiom.
 - The text of a read, and the one argument of every other function, is passed by its place alone,
   so its name is no promise. `pos` and `endpos` are passed by place or by name, and every option by
   keyword.
-- The reasons are the suite's strings, and a constraint is its option's name in upper case.
+- The reasons are the suite's strings, and a constraint is its option's name in upper case. A form
+  is one of three strings spelt as the constraints are, `'HYPHENATED'`, `'COMPACT'` and
+  `'BRACED'`, whose type is `Form`; `fmt.form` answers it.
 - A read whose name begins `try_` answers None for every refusal, and only for a refusal: a wrong
   type still raises, and so does a value function that answers None. `is_valid` is true exactly
   where `try_read` answers a UUID. Neither makes an exception: a read answers the 128 bits or None,
   and only the read that raises walks the text for the reason and the index.
-- An option is unset where it is `None`. A list of options may be any iterable of `str` or of `int`
+- A list option is unset where it is `None`. The form is a `str` whose default is `'HYPHENATED'`,
+  and `None` is no form. A list of options may be any iterable of `str` or of `int`
   that is no `str` or `bytes`, and a format holds it as a `frozenset`, which `variants` and
   `versions` answer. A variant is made a plain `str` and a version a plain `int` before either is
   judged.

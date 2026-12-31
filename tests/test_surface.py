@@ -12,7 +12,7 @@ import ltr8.uuid as library
 from ltr8.uuid import UuidFormat
 
 # These are types of types and values, and have no name of their own to be shown or pickled by.
-ALIASES = {"Constraint", "MAX", "NIL", "Octets", "Reason", "Variant"}
+ALIASES = {"Constraint", "Form", "MAX", "NIL", "Octets", "Reason", "Variant"}
 FUNCTIONS = ["uuid_timestamp_field", "uuid_unix_millis", "uuid_unix_nanos", "uuid_variant"]
 READS = ["is_valid", "read", "read_str", "read_value", "try_read", "try_read_str", "try_read_value"]
 WRITES = [
@@ -34,6 +34,7 @@ def test_publishes_these_names() -> None:
         "MAX",
         "NIL",
         "Constraint",
+        "Form",
         "Octets",
         "Reason",
         "UuidConstraintError",
@@ -53,11 +54,14 @@ def test_publishes_these_names() -> None:
 def test_publishes_these_members() -> None:
     assert _public(UuidFormat) == sorted(
         [
+            "BRACED",
+            "COMPACT",
             "DEFAULT_READ_REFUSAL",
             "DEFAULT_WRITE_REFUSAL",
             "ReadRefusal",
             "STANDARD",
             "WriteRefusal",
+            "form",
             "variants",
             "versions",
             *READS,
@@ -106,7 +110,8 @@ def test_every_function_of_a_uuid_takes_it_by_place_alone() -> None:
 
 def test_every_option_is_by_keyword() -> None:
     parameters = inspect.signature(UuidFormat).parameters
-    assert list(parameters) == ["variants", "versions", "read_refusal", "write_refusal"]
+    assert list(parameters) == ["form", "variants", "versions", "read_refusal", "write_refusal"]
+    assert parameters["form"].default == "HYPHENATED"
     assert all(p.kind is inspect.Parameter.KEYWORD_ONLY for p in parameters.values())
 
 
@@ -137,7 +142,7 @@ def test_is_named_where_a_caller_imports_it() -> None:
             assert value.__module__ == "ltr8.uuid", name
             assert pickle.loads(pickle.dumps(value)) is value
             assert inspect.getdoc(value), name
-    for name in [*READS, *WRITES, "variants", "versions"]:
+    for name in [*READS, *WRITES, "form", "variants", "versions"]:
         assert inspect.getdoc(getattr(UuidFormat, name)), name
     for protocol in (UuidFormat.ReadRefusal, UuidFormat.WriteRefusal):
         assert inspect.getdoc(protocol)
@@ -223,6 +228,7 @@ def test_every_type_hint_resolves() -> None:
     assert get_type_hints(UuidFormat.try_read)["return"] == UUID | None
     assert get_type_hints(UuidFormat.write)["return"] is str
     assert get_type_hints(UuidFormat.write)["value"] is UUID
+    assert get_type_hints(UuidFormat.__init__)["form"] == library.Form
     assert get_type_hints(UuidFormat.__init__)["variants"] == Iterable[library.Variant] | None
     assert get_type_hints(UuidFormat.__init__)["versions"] == Iterable[int] | None
     assert get_type_hints(UuidFormat.__init__)["read_refusal"] == UuidFormat.ReadRefusal | None
@@ -231,6 +237,7 @@ def test_every_type_hint_resolves() -> None:
 def test_names_the_values_a_caller_may_meet() -> None:
     assert get_args(library.Reason) == ("DIGIT", "SEPARATOR", "LENGTH")
     assert get_args(library.Constraint) == ("VARIANTS", "VERSIONS")
+    assert get_args(library.Form) == ("HYPHENATED", "COMPACT", "BRACED")
     assert get_args(library.Variant) == (
         "NCS_COMPATIBLE",
         "IETF",

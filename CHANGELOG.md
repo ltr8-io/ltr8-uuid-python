@@ -5,9 +5,8 @@ port; its patch is this port's own.
 
 ## 1.1.0 - YYYY-MM-DD
 
-The parsers become one format, which reads a UUID and writes it under one set of options, as the
-Java port's `main` has it for ltr8-io/ltr8-io-standards#99. Against 1.0.0 it removes released
-names.
+The parsers become one format, which reads a UUID and writes it under one set of options
+(ltr8-io/ltr8-io-standards#99). Against 1.0.0 it removes released names.
 
 What a caller of 1.0.0 loses:
 
@@ -36,8 +35,7 @@ What it gains:
   UUID the options refuse, for the constraint its read would give.
 - A read takes octets as well as a `str`: the ASCII of a text in `bytes`, a `bytearray` or a
   `memoryview` of bytes, read in place, its index counting octets. Each octet is judged alone, so
-  one beyond ASCII is never a digit nor a hyphen. The suite's 165 cases of `octets` are now run, and
-  the port declares no capability it lacks.
+  one beyond ASCII is never a digit nor a hyphen.
 - `UuidFormat.ReadRefusal` and `UuidFormat.WriteRefusal`, the methods a refusal of the caller's has,
   `syntax` and `constraint`, which answer the exception a refused read or write raises, and never a
   value. Each is handed what was read or written, the format that refused, and why: a read's the
